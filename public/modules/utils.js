@@ -95,6 +95,10 @@ export const easeOutQuad = (x) => {
   return 1 - (1 - x) * (1 - x);
 };
 
+export const easeOutExpo = (x) => {
+  return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+};
+
 export const easeOutSine = (x) => {
   return Math.sin((x * Math.PI) / 2);
 };

@@ -3,6 +3,7 @@
  * Core logic: data, physics and lifetime management.
  */
 import { getSin, getCos } from "./utils.js";
+import { Config } from "./constants.js";
 import Factory from "./factory.js";
 
 export default class Updater {
@@ -58,6 +59,23 @@ export default class Updater {
         Factory.recycle(p);
         particles.splice(i, 1);
       }
+    }
+  }
+
+  /**
+   * Spawn and expire the particles that gather into a held hold note.
+   * @param {object} hold - the hold state, gets `motes` and `nextMoteAt`
+   */
+  static holdMotes(hold) {
+    const conf = Config.HOLD_EFFECT.MOTE;
+    const now = Date.now();
+    hold.motes = hold.motes || [];
+    for (let i = hold.motes.length - 1; i >= 0; i--) {
+      if (now - hold.motes[i].createdAt >= conf.LIFETIME) hold.motes.splice(i, 1);
+    }
+    if (now >= (hold.nextMoteAt || 0)) {
+      hold.nextMoteAt = now + conf.INTERVAL;
+      hold.motes.push({ createdAt: now, angle: Math.random() * Math.PI * 2 });
     }
   }
 }

@@ -11,6 +11,7 @@ import {
   easeOutCubic,
   easeOutQuad,
   easeOutQuart,
+  easeOutExpo,
   easeOutSine,
   numberWithCommas,
 } from "./utils.js";
@@ -688,7 +689,11 @@ export default class Renderer {
       const elapsed = now - p.createdAt;
 
       if (p.type === "note" && p.judge && p.judge != "Miss") {
-        this.#noteHitEffect(p, elapsed);
+        if (p.stage === "tick") this.#holdTickEffect(p, elapsed);
+        else if (p.stage === "release") this.#noteHitEffect(p, elapsed, Config.HOLD_EFFECT.RELEASE.BOOST);
+        else if (p.noteType == 1) this.#flickHitEffect(p, elapsed);
+        else if (p.noteType == 2) this.#holdPressEffect(p, elapsed);
+        else this.#noteHitEffect(p, elapsed);
         continue;
       }
 
@@ -738,72 +743,201 @@ export default class Renderer {
     return [skinPart.color, skinPart.color];
   }
 
-  #noteHitEffect(p, elapsed) {
-    const { ctx, canvasW, skin } = this;
-    const conf = Config.NOTE_HIT_EFFECT;
-    const judgeKey = p.judge.toLowerCase();
-    const skinPart = p.judgeSkin && skin.judges[judgeKey] ? skin.judges[judgeKey] : JudgeSkin[judgeKey];
+  #hitStyle(judge, judgeSkin) {
+    const judgeKey = judge.toLowerCase();
+    const skinPart = judgeSkin && this.skin.judges[judgeKey] ? this.skin.judges[judgeKey] : JudgeSkin[judgeKey];
     const [colorA, colorB] = this.#skinColors(skinPart);
-    const scale = 0.7 + 0.3 * (conf.JUDGE_SCALE[judgeKey] ?? 1);
+    const scale = 0.7 + 0.3 * (Config.NOTE_HIT_EFFECT.JUDGE_SCALE[judgeKey] ?? 1);
+    return { judgeKey, skinPart, colorA, colorB, scale };
+  }
+
+  #noteHitEffect(p, elapsed, boost = 1) {
+    const { ctx } = this;
+    const conf = Config.NOTE_HIT_EFFECT;
+    const style = this.#hitStyle(p.judge, p.judgeSkin);
+    const { cx, cy } = this.#getPos(p.x, p.y);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    this.#hitScanline(style, cx, cy, elapsed);
+    this.#hitGlow(style, cx, cy, elapsed, conf.GLOW.RADIUS * boost);
+    ctx.translate(cx, cy);
+    this.#hitRing(
+      style,
+      elapsed,
+      conf.RING.LIFETIME,
+      conf.RING.START,
+      conf.RING.SPREAD * boost,
+      conf.RING.LINE_WIDTH,
+      1,
+    );
+    this.#hitDust(p, style, elapsed);
+    this.#hitSparks(p, style, elapsed);
+    ctx.restore();
+  }
+
+  #flickHitEffect(p, elapsed) {
+    const { ctx, canvasW } = this;
+    const conf = Config.FLICK_HIT_EFFECT;
+    const style = this.#hitStyle(p.judge, p.judgeSkin);
+    const { colorA, colorB, scale } = style;
+    const unit = canvasW / 1000;
+    const w = this.CONFIG.NOTE.WIDTH;
+    const up = p.direction > 0 ? -1 : 1;
+    const { cx, cy } = this.#getPos(p.x, p.y);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    this.#hitScanline(style, cx, cy, elapsed);
+    this.#hitGlow(style, cx, cy, elapsed, conf.GLOW_RADIUS);
+
+    const beam = conf.BEAM;
+    if (elapsed < beam.LIFETIME) {
+      const t = elapsed / beam.LIFETIME;
+      const head = w * (beam.START + beam.REACH * scale * easeOutExpo(t));
+      const tail = w * (beam.TAIL + beam.REACH * scale * easeOutQuad(t));
+      if (head - tail >= 1) {
+        const gradient = ctx.createLinearGradient(cx, cy + up * tail, cx, cy + up * head);
+        gradient.addColorStop(0, hexadecimal(colorB, 0));
+        gradient.addColorStop(1, hexadecimal(colorA, 90));
+        ctx.globalAlpha = 1 - easeInQuad(t);
+        ctx.strokeStyle = gradient;
+        ctx.lineCap = "round";
+        ctx.lineWidth = (beam.LINE_WIDTH * unit + 0.6) * (1 - 0.7 * t);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + up * tail);
+        ctx.lineTo(cx, cy + up * head);
+        ctx.stroke();
+      }
+    }
+
+    ctx.translate(cx, cy);
+
+    const chevron = conf.CHEVRON;
+    const count = chevron.COUNT[style.judgeKey] ?? 1;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let i = 0; i < count; i++) {
+      const t = (elapsed - i * chevron.STAGGER) / chevron.LIFETIME;
+      if (t <= 0 || t >= 1) continue;
+      const e = easeOutCubic(t);
+      const distance = w * (chevron.DISTANCE + (chevron.TRAVEL + i * chevron.TRAVEL_STEP) * scale * e);
+      const half = w * (chevron.WIDTH + chevron.WIDTH_GROW * e) * (1 - i * chevron.WIDTH_STEP);
+      ctx.save();
+      ctx.scale(1, p.direction);
+      ctx.translate(0, -distance);
+      ctx.globalAlpha = (1 - easeInQuad(t)) * (i === 0 ? 1 : 0.8 - i * 0.1);
+      if (i === 0) ctx.strokeStyle = "#FFFFFF";
+      else this.#applyStyle(style.skinPart, 0, 0, w, 100, true);
+      ctx.lineWidth = chevron.LINE_WIDTH * unit * (1 - 0.8 * t) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(-half, half * chevron.DEPTH);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(half, half * chevron.DEPTH);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    this.#hitDust(p, style, elapsed);
+    ctx.restore();
+  }
+
+  #holdPressEffect(p, elapsed) {
+    const { ctx, canvasW } = this;
+    const conf = Config.HOLD_EFFECT.PRESS;
+    const style = this.#hitStyle(p.judge, p.judgeSkin);
     const unit = canvasW / 1000;
     const w = this.CONFIG.NOTE.WIDTH;
     const { cx, cy } = this.#getPos(p.x, p.y);
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-
-    if (judgeKey == "perfect" && elapsed < conf.SCANLINE.LIFETIME) {
-      const scan = conf.SCANLINE;
-      const t = elapsed / scan.LIFETIME;
-      const height = (scan.HEIGHT * unit + 0.6) * (1 - 0.5 * t);
-      const half = canvasW * scan.REACH * (0.6 + 0.4 * easeOutCubic(t));
-      const x0 = Math.max(0, cx - half);
-      const x1 = Math.min(canvasW, cx + half);
-      if (x1 - x0 > 1) {
-        const gradient = ctx.createLinearGradient(x0, 0, x1, 0);
-        gradient.addColorStop(0, hexadecimal(colorB, 0));
-        gradient.addColorStop(Math.max(0, Math.min(1, (cx - x0) / (x1 - x0))), "#FFFFFF");
-        gradient.addColorStop(1, hexadecimal(colorA, 0));
-        ctx.globalAlpha = scan.OPACITY * (1 - easeInQuad(t));
-        ctx.fillStyle = gradient;
-        ctx.fillRect(x0, cy - height / 2, x1 - x0, height);
-      }
-    }
-
-    if (elapsed < conf.GLOW.LIFETIME) {
-      const t = elapsed / conf.GLOW.LIFETIME;
-      const radius = w * conf.GLOW.RADIUS * scale * (0.85 + 0.15 * easeOutQuad(t));
-      const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-      gradient.addColorStop(0, "#FFFFFF");
-      gradient.addColorStop(0.45, hexadecimal(colorA, 50));
-      gradient.addColorStop(1, hexadecimal(colorB, 0));
-      ctx.globalAlpha = conf.GLOW.OPACITY * Math.pow(1 - t, 1.5);
-      ctx.fillStyle = gradient;
+    this.#hitGlow(style, cx, cy, elapsed, conf.GLOW_RADIUS);
+    if (elapsed < conf.RING_LIFETIME) {
+      const t = elapsed / conf.RING_LIFETIME;
+      ctx.translate(cx, cy);
+      ctx.globalAlpha = Math.min(1, t * 4) * (1 - easeInQuad(t));
+      this.#applyStyle(style.skinPart, 0, 0, Math.round(w * 3), 100, true);
+      ctx.lineWidth = (1.5 + 3 * t) * unit;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-      ctx.fill();
+      ctx.arc(0, 0, w * (conf.RING_FROM - (conf.RING_FROM - conf.RING_TO) * easeOutCubic(t)), 0, 2 * Math.PI);
+      ctx.stroke();
     }
+    ctx.restore();
+  }
 
+  #holdTickEffect(p, elapsed) {
+    const { ctx } = this;
+    const conf = Config.HOLD_EFFECT.TICK;
+    const style = this.#hitStyle(p.judge, p.judgeSkin);
+    const { cx, cy } = this.#getPos(p.x, p.y);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
     ctx.translate(cx, cy);
+    this.#hitRing(style, elapsed, conf.LIFETIME, conf.START, conf.SPREAD, conf.LINE_WIDTH, conf.OPACITY);
+    ctx.restore();
+  }
 
-    const ring = conf.RING;
-    if (elapsed < ring.LIFETIME) {
-      const t = elapsed / ring.LIFETIME;
-      const swell = t < ring.SWELL ? easeOutQuad(t / ring.SWELL) : 1 - easeInQuad((t - ring.SWELL) / (1 - ring.SWELL));
-      const lineWidth = ring.LINE_WIDTH * unit * swell;
-      if (lineWidth > 0.3) {
-        const radius = w * (ring.START + ring.SPREAD * scale * easeOutCubic(t));
-        ctx.globalAlpha = 1 - Math.pow(t, ring.FADE_POWER);
-        this.#applyStyle(skinPart, 0, 0, Math.round(w * 3), 100, true);
-        ctx.lineWidth = lineWidth;
-        ctx.beginPath();
-        ctx.arc(0, 0, radius, 0, 2 * Math.PI);
-        ctx.stroke();
-      }
-    }
+  #hitScanline(style, cx, cy, elapsed) {
+    const scan = Config.NOTE_HIT_EFFECT.SCANLINE;
+    if (style.judgeKey != "perfect" || elapsed >= scan.LIFETIME) return;
+    const { ctx, canvasW } = this;
+    const t = elapsed / scan.LIFETIME;
+    const height = (scan.HEIGHT * (canvasW / 1000) + 0.6) * (1 - 0.5 * t);
+    const half = canvasW * scan.REACH * (0.6 + 0.4 * easeOutCubic(t));
+    const x0 = Math.max(0, cx - half);
+    const x1 = Math.min(canvasW, cx + half);
+    if (x1 - x0 <= 1) return;
+    const gradient = ctx.createLinearGradient(x0, 0, x1, 0);
+    gradient.addColorStop(0, hexadecimal(style.colorB, 0));
+    gradient.addColorStop(Math.max(0, Math.min(1, (cx - x0) / (x1 - x0))), "#FFFFFF");
+    gradient.addColorStop(1, hexadecimal(style.colorA, 0));
+    ctx.globalAlpha = scan.OPACITY * (1 - easeInQuad(t));
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x0, cy - height / 2, x1 - x0, height);
+  }
 
-    const dustConf = conf.DUST;
-    const dustColors = [colorA, colorB, "#FFFFFF"];
+  #hitGlow(style, cx, cy, elapsed, radiusScale) {
+    const glow = Config.NOTE_HIT_EFFECT.GLOW;
+    if (elapsed >= glow.LIFETIME) return;
+    const { ctx } = this;
+    const t = elapsed / glow.LIFETIME;
+    const radius = this.CONFIG.NOTE.WIDTH * radiusScale * style.scale * (0.85 + 0.15 * easeOutQuad(t));
+    const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    gradient.addColorStop(0, "#FFFFFF");
+    gradient.addColorStop(0.45, hexadecimal(style.colorA, 50));
+    gradient.addColorStop(1, hexadecimal(style.colorB, 0));
+    ctx.globalAlpha = glow.OPACITY * Math.pow(1 - t, 1.5);
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+
+  #hitRing(style, elapsed, lifeTime, start, spread, lineWidthScale, opacity) {
+    if (elapsed >= lifeTime) return;
+    const { ctx, canvasW } = this;
+    const ring = Config.NOTE_HIT_EFFECT.RING;
+    const w = this.CONFIG.NOTE.WIDTH;
+    const t = elapsed / lifeTime;
+    const swell = t < ring.SWELL ? easeOutQuad(t / ring.SWELL) : 1 - easeInQuad((t - ring.SWELL) / (1 - ring.SWELL));
+    const lineWidth = lineWidthScale * (canvasW / 1000) * swell;
+    if (lineWidth <= 0.3) return;
+    const radius = w * (start + spread * style.scale * easeOutCubic(t));
+    ctx.globalAlpha = opacity * (1 - Math.pow(t, ring.FADE_POWER));
+    this.#applyStyle(style.skinPart, 0, 0, Math.round(w * 3), 100, true);
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+
+  #hitDust(p, style, elapsed) {
+    const { ctx } = this;
+    const dustConf = Config.NOTE_HIT_EFFECT.DUST;
+    const w = this.CONFIG.NOTE.WIDTH;
+    const dustColors = [style.colorA, style.colorB, "#FFFFFF"];
     for (let d = 0; d < p.dust.length; d++) {
       const dust = p.dust[d];
       const age = elapsed - dust.delay;
@@ -813,15 +947,125 @@ export default class Renderer {
       const grow = t < dustConf.GROW ? easeOutQuad(t / dustConf.GROW) : 1 - dustConf.SHRINK * t;
       const radius = w * dust.size * grow;
       if (radius <= 0.3) continue;
-      const distance = (w * dust.speed * scale * (1 - Math.exp(-dustConf.DRAG * sec))) / dustConf.DRAG;
+      const distance = (w * dust.speed * style.scale * (1 - Math.exp(-dustConf.DRAG * sec))) / dustConf.DRAG;
       const twinkle = 0.6 + 0.4 * Math.sin(sec * dustConf.TWINKLE + dust.phase);
       ctx.globalAlpha = (1 - t) * twinkle;
       ctx.fillStyle = dustColors[dust.color];
       ctx.beginPath();
       ctx.arc(
         Math.cos(dust.angle) * distance,
-        Math.sin(dust.angle) * distance - w * dustConf.RISE * sec,
+        Math.sin(dust.angle) * distance - w * p.dustRise * sec,
         radius,
+        0,
+        2 * Math.PI,
+      );
+      ctx.fill();
+    }
+  }
+
+  #hitSparks(p, style, elapsed) {
+    if (!p.sparks || !p.sparks.length) return;
+    const { ctx, canvasW } = this;
+    const conf = Config.HOLD_EFFECT.RELEASE.SPARK;
+    const w = this.CONFIG.NOTE.WIDTH;
+    ctx.lineCap = "round";
+    for (const spark of p.sparks) {
+      const age = elapsed - spark.delay;
+      if (age <= 0 || age >= spark.lifeTime) continue;
+      const t = age / spark.lifeTime;
+      const sec = age / 1000;
+      const head = w * (0.8 + (spark.speed * style.scale * (1 - Math.exp(-conf.DRAG * sec))) / conf.DRAG);
+      const tail = Math.max(w * 0.8, head - w * spark.length * (1 - t));
+      const ux = Math.cos(spark.angle);
+      const uy = Math.sin(spark.angle);
+      const gradient = ctx.createLinearGradient(ux * tail, uy * tail, ux * head, uy * head);
+      gradient.addColorStop(0, hexadecimal(style.colorB, 0));
+      gradient.addColorStop(1, "#FFFFFF");
+      ctx.globalAlpha = 1 - easeInQuad(t);
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = (1.8 * (canvasW / 1000) + 0.4) * (1 - t);
+      ctx.beginPath();
+      ctx.moveTo(ux * tail, uy * tail);
+      ctx.lineTo(ux * head, uy * head);
+      ctx.stroke();
+    }
+  }
+
+  /**
+   * Draw the effect around a hold note while it is being held.
+   * @param {object} hold - { x, y, judge, judgeSkin, heldBeats, lastTickAt, motes }
+   */
+  holdEffect(hold) {
+    const { ctx, canvasW } = this;
+    const conf = Config.HOLD_EFFECT;
+    const orbit = conf.ORBIT;
+    const now = Date.now();
+    const style = this.#hitStyle(hold.judge, hold.judgeSkin);
+    const { colorA, colorB } = style;
+    const unit = canvasW / 1000;
+    const w = this.CONFIG.NOTE.WIDTH;
+    const { cx, cy } = this.#getPos(hold.x, hold.y);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    const mote = conf.MOTE;
+    for (const m of hold.motes) {
+      const t = (now - m.createdAt) / mote.LIFETIME;
+      if (t <= 0 || t >= 1) continue;
+      const radius = w * (mote.FROM - mote.TRAVEL * easeInQuad(t));
+      ctx.globalAlpha = Math.sin(Math.PI * t) * 0.9;
+      ctx.fillStyle = t > 0.5 ? "#FFFFFF" : colorA;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(m.angle) * radius, cy + Math.sin(m.angle) * radius, w * mote.SIZE, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+
+    const flash = hold.lastTickAt ? Math.exp(-(now - hold.lastTickAt) / orbit.FLASH_DURATION) : 0;
+    const radius = w * orbit.RADIUS;
+    const halfWidth = (orbit.LINE_WIDTH * unit + 0.4) / 2;
+    const trail = ((orbit.TRAIL[style.judgeKey] ?? orbit.TRAIL.great) * Math.PI) / 180;
+    const angle = -Math.PI / 2 + (hold.heldBeats / orbit.BEATS_PER_TURN) * 2 * Math.PI;
+    const steps = 48;
+    for (let h = 0; h < orbit.COUNT; h++) {
+      const head = angle + (h * 2 * Math.PI) / orbit.COUNT;
+      const start = head - trail;
+      const f = trail / (2 * Math.PI);
+      let fill = colorA;
+      if (ctx.createConicGradient) {
+        fill = ctx.createConicGradient(start, cx, cy);
+        fill.addColorStop(0, hexadecimal(colorB, 0));
+        fill.addColorStop(f * 0.55, hexadecimal(colorB, 35));
+        fill.addColorStop(f * 0.85, hexadecimal(colorA, 85));
+        fill.addColorStop(f, "#FFFFFF");
+        fill.addColorStop(Math.min(1, f + 0.001), hexadecimal(colorB, 0));
+      }
+      ctx.beginPath();
+      for (let k = 0; k <= steps; k++) {
+        const u = k / steps;
+        const a = start + u * trail;
+        const r = radius + halfWidth * Math.sqrt(u);
+        if (k) ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        else ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      }
+      for (let k = steps; k >= 0; k--) {
+        const u = k / steps;
+        const a = start + u * trail;
+        const r = radius - halfWidth * Math.sqrt(u);
+        ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.globalAlpha = 0.6 + 0.4 * flash;
+      ctx.fillStyle = fill;
+      ctx.fill();
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.arc(
+        cx + Math.cos(head) * radius,
+        cy + Math.sin(head) * radius,
+        w * (orbit.HEAD + orbit.HEAD_FLASH * flash),
         0,
         2 * Math.PI,
       );
