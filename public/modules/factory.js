@@ -8,6 +8,8 @@ const EXPLOSION_POOL = [];
 const CLICK_POOL = [];
 const JUDGE_POOL = [];
 
+const rand = (min, max) => min + Math.random() * (max - min);
+
 /** Builds the plain data for the game objects (particles, notes, ...) drawn on the canvas. */
 export default class Factory {
   /**
@@ -54,43 +56,107 @@ export default class Factory {
 
   /**
    * Build the data for the note click effect.
+   * @param {number} noteType - 0: tap, 1: wheel, 2: hold press
    * @param {boolean} judgeSkin - settings.game.judgeSkin
    * @param {string} judge
+   * @param {number} [direction] - wheel direction, 1: up, -1: down
    * @returns { object }
    */
-  static createClickNote(x, y, noteType, judgeSkin, judge) {
-    const p = CLICK_POOL.pop() || {};
-    p.type = "note";
-    p.x = x;
-    p.y = y;
+  static createClickNote(x, y, noteType, judgeSkin, judge, direction = 1) {
+    const p = Factory.#clickNote(x, y, judgeSkin, judge, "hit");
     p.noteType = noteType;
-    p.judgeSkin = judgeSkin;
-    p.judge = judge;
-    p.createdAt = Date.now();
+    p.direction = direction;
 
     if (judge == "Miss") {
       p.lifeTime = Config.NOTE_CLICK_EFFECT.LIFETIME;
       return p;
     }
 
-    const conf = Config.NOTE_HIT_EFFECT;
-    const dustConf = conf.DUST;
-    const rand = (min, max) => min + Math.random() * (max - min);
-    p.lifeTime = conf.LIFETIME;
+    p.lifeTime = Config.NOTE_HIT_EFFECT.LIFETIME;
+    p.dustRise = Config.NOTE_HIT_EFFECT.DUST.RISE;
+    if (noteType == 1) {
+      const conf = Config.FLICK_HIT_EFFECT.DUST;
+      const angle = direction > 0 ? -Math.PI / 2 : Math.PI / 2;
+      p.dustRise = 0;
+      Factory.#fillDust(p, conf.COUNT, () => angle + rand(-conf.CONE, conf.CONE));
+    } else if (noteType == 2) {
+      p.lifeTime = Config.HOLD_EFFECT.PRESS.LIFETIME;
+      Factory.#fillDust(p, 0);
+    } else {
+      Factory.#fillDust(p, Config.NOTE_HIT_EFFECT.DUST.COUNT);
+    }
+    p.sparks = p.sparks || [];
+    p.sparks.length = 0;
+    return p;
+  }
+
+  /**
+   * Build the data for the ring shown on each hold tick.
+   * @param {boolean} judgeSkin - settings.game.judgeSkin
+   * @param {string} judge - the judgement of the hold press
+   * @returns { object }
+   */
+  static createHoldTick(x, y, judgeSkin, judge) {
+    const p = Factory.#clickNote(x, y, judgeSkin, judge, "tick");
+    p.noteType = 2;
+    p.lifeTime = Config.HOLD_EFFECT.TICK.LIFETIME;
+    return p;
+  }
+
+  /**
+   * Build the data for the burst shown when a hold is released.
+   * @param {boolean} judgeSkin - settings.game.judgeSkin
+   * @param {string} judge - the judgement of the release
+   * @returns { object }
+   */
+  static createHoldRelease(x, y, judgeSkin, judge) {
+    const p = Factory.#clickNote(x, y, judgeSkin, judge, "release");
+    const conf = Config.HOLD_EFFECT.RELEASE.SPARK;
+    p.noteType = 2;
+    p.lifeTime = Config.NOTE_HIT_EFFECT.LIFETIME;
+    p.dustRise = Config.NOTE_HIT_EFFECT.DUST.RISE;
+    Factory.#fillDust(p, Config.NOTE_HIT_EFFECT.DUST.COUNT);
+    p.sparks = p.sparks || [];
+    p.sparks.length = conf.COUNT;
+    for (let i = 0; i < conf.COUNT; i++) {
+      const spark = p.sparks[i] || {};
+      spark.angle = (i / conf.COUNT) * Math.PI * 2 + rand(-0.2, 0.2);
+      spark.speed = rand(conf.SPEED_MIN, conf.SPEED_MAX);
+      spark.length = rand(0.5, 0.9);
+      spark.delay = rand(0, conf.DELAY_MAX);
+      spark.lifeTime = rand(conf.LIFETIME_MIN, conf.LIFETIME_MAX);
+      p.sparks[i] = spark;
+    }
+    return p;
+  }
+
+  static #clickNote(x, y, judgeSkin, judge, stage) {
+    const p = CLICK_POOL.pop() || {};
+    p.type = "note";
+    p.stage = stage;
+    p.x = x;
+    p.y = y;
+    p.judgeSkin = judgeSkin;
+    p.judge = judge;
+    p.createdAt = Date.now();
+    return p;
+  }
+
+  static #fillDust(p, count, angle = () => rand(0, Math.PI * 2)) {
+    const conf = Config.NOTE_HIT_EFFECT.DUST;
     p.dust = p.dust || [];
-    p.dust.length = dustConf.COUNT;
-    for (let i = 0; i < dustConf.COUNT; i++) {
+    p.dust.length = count;
+    for (let i = 0; i < count; i++) {
       const dust = p.dust[i] || {};
-      dust.delay = rand(0, dustConf.DELAY_MAX);
-      dust.lifeTime = rand(dustConf.LIFETIME_MIN, dustConf.LIFETIME_MAX);
-      dust.angle = rand(0, Math.PI * 2);
-      dust.speed = rand(dustConf.SPEED_MIN, dustConf.SPEED_MAX);
-      dust.size = rand(dustConf.SIZE_MIN, dustConf.SIZE_MAX);
+      dust.delay = rand(0, conf.DELAY_MAX);
+      dust.lifeTime = rand(conf.LIFETIME_MIN, conf.LIFETIME_MAX);
+      dust.angle = angle();
+      dust.speed = rand(conf.SPEED_MIN, conf.SPEED_MAX);
+      dust.size = rand(conf.SIZE_MIN, conf.SIZE_MAX);
       dust.phase = rand(0, Math.PI * 2);
       dust.color = Math.floor(Math.random() * 3);
       p.dust[i] = dust;
     }
-    return p;
   }
 
   /**

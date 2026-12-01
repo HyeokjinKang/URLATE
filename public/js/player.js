@@ -701,6 +701,15 @@ const cntRender = () => {
     Updater.particles(judgeParticles, settings.game.applyJudge);
 
     Draw.explosions(destroyParticles);
+    for (const [i, hold] of holdTicks) {
+      const note = pattern.patterns[i];
+      Updater.holdMotes(hold);
+      hold.x = note.x;
+      hold.y = note.y;
+      hold.judgeSkin = judgeSkin;
+      hold.heldBeats = beats - note.beat;
+      Draw.holdEffect(hold);
+    }
     Draw.clickEffects(clickParticles);
     Draw.judges(judgeParticles);
 
@@ -1115,7 +1124,7 @@ const hitNote = (i, key, isWheel, beats, label = keyLabel(key, isWheel)) => {
   } else {
     calculateScore(judge, i);
   }
-  clickParticles.push(Factory.createClickNote(x, y, pNote.value, judgeSkin, judge));
+  clickParticles.push(Factory.createClickNote(x, y, pNote.value, judgeSkin, judge, pNote.direction));
   judgeParticles.push(Factory.createJudge(x, y, judgeSkin, judge, timing));
   logEvent("press", i, judge, label);
   keyInput.push({ judge, key: label, time: Date.now() });
@@ -1249,7 +1258,7 @@ const calculateScore = (judge, i, ignoreMs) => {
 
 const pressHoldNote = (judge, i, beats, key) => {
   const note = pattern.patterns[i];
-  const hold = { total: holdTickCount(note.duration), next: 1, key };
+  const hold = { total: holdTickCount(note.duration), next: 1, key, judge, motes: [] };
   while (hold.next < hold.total - 1 && note.beat + hold.next <= beats) hold.next++;
   holdTicks.set(i, hold);
   destroyedNotes.add(i);
@@ -1264,7 +1273,11 @@ const advanceHoldTicks = (i, beats) => {
     hold.next++;
     addScore("Perfect", 2 / hold.total, true);
   }
-  if (hold.next > from) holdTick.play();
+  if (hold.next > from) {
+    holdTick.play();
+    hold.lastTickAt = Date.now();
+    clickParticles.push(Factory.createHoldTick(note.x, note.y, judgeSkin, hold.judge));
+  }
 };
 
 const releaseHoldNote = (i, judge, beats) => {
@@ -1276,6 +1289,7 @@ const releaseHoldNote = (i, judge, beats) => {
   grabbedNotes.add(`${i}!`);
   countJudge(judge);
   if (judge == "Miss") missPoint.push(song.seek() * 1000);
+  else clickParticles.push(Factory.createHoldRelease(note.x, note.y, judgeSkin, judge));
   const timing = beats < note.beat + note.duration ? "FAST" : "LATE";
   note.beat = beats - note.duration;
   addScore(judge, 2 / total);

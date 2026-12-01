@@ -1563,7 +1563,9 @@ const cntRender = () => {
       const { cursor, hits } = autoPreview.step({ beats, pattern, timing, rate, destroyedBullets });
       for (const i of hits) {
         const note = pattern.patterns[i];
-        autoClicks.push(Factory.createClickNote(note.x, note.y, note.value, settings.game.judgeSkin, "Perfect"));
+        autoClicks.push(
+          Factory.createClickNote(note.x, note.y, note.value, settings.game.judgeSkin, "Perfect", note.direction),
+        );
       }
       if (hits.length) autoClickedMs = Date.now();
       Draw.cursor(cursor, { clickedMs: autoClickedMs });
