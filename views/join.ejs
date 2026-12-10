@@ -28,7 +28,9 @@
     <span id="nameExist"><%= __('name_exists') %></span>
     <span id="name"><%= __('name_rule') %></span>
     <input type="submit" class="button" id="submit" value="<%= __('done') %>" />
-    <h5><a href="/logout" style="color: rgb(0, 135, 197); font-weight: 400"><%= __('back_to_main') %></a></h5>
+    <h5>
+      <a href="/logout" style="color: rgb(0, 135, 197); font-weight: 400"><%= __('back_to_main') %></a>
+    </h5>
     <script nonce="<%= cspNonce %>">
       const projectUrl = "<%= url %>";
       const api = "<%= api %>";
