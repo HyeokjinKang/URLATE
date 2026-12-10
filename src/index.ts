@@ -379,6 +379,12 @@ app.get("/tutorial", gateLimiter, requireAuth, async (req, res) => {
   });
 });
 
+app.get("/replay", gateLimiter, requireAuth, async (req, res) => {
+  res.render("replay", {
+    cspNonce: withPlayPageCsp(res),
+  });
+});
+
 app.get("/info", (req, res) => {
   setStaticPageCsp(res);
   res.render("info");
