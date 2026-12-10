@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="<%= __('lang') %>">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= __('replay_title') %> · URLATE</title>
+    <link rel="preconnect" href="<%= cdn %>" crossorigin />
+    <link rel="stylesheet" href="/css/fonts.css" />
+    <link rel="stylesheet" href="/css/montserrat.css" />
+    <link rel="stylesheet" href="/css/pretendard.css" />
+    <link rel="stylesheet" href="/css/cursors.css" />
+    <link rel="stylesheet" href="/css/replay.css" />
+    <link rel="shortcut icon" href="/images/favicon.ico" />
+  </head>
+  <body>
+    <header id="replayHeader">
+      <span id="replayBrand"
+        ><strong>URLATE</strong>
+        <%= __('replay_title') %></span
+      >
+      <span id="replayHeadline"></span>
+      <button type="button" id="openAnother" class="textButton" hidden><%= __('replay_open') %></button>
+    </header>
+    <main id="replayMain">
+      <section id="stage">
+        <div id="canvasFrame">
+          <div id="canvasBackground"></div>
+          <canvas id="replayCanvas"></canvas>
+        </div>
+        <div id="dropZone">
+          <div id="dropCard">
+            <p id="dropTitle"><%= __('replay_drop') %></p>
+            <p class="dropHint"><%= __('replay_hint') %></p>
+            <label class="button" for="fileInput"><%= __('replay_choose') %></label>
+            <input type="file" id="fileInput" accept=".json,application/json" hidden />
+            <form id="chartForm" hidden>
+              <p class="dropHint"><%= __('replay_missing') %></p>
+              <label>
+                <span><%= __('replay_track') %></span>
+                <input name="fileName" required pattern="[A-Za-z0-9_\-]+" autocomplete="off" />
+              </label>
+              <label>
+                <span><%= __('replay_difficulty') %></span>
+                <select name="difficulty">
+                  <option value="1">EZ</option>
+                  <option value="2">MID</option>
+                  <option value="3">HARD</option>
+                </select>
+              </label>
+              <label>
+                <span><%= __('replay_rate') %></span>
+                <input name="rate" type="number" min="0.5" max="2" step="0.05" value="1" />
+              </label>
+              <button type="submit" class="button"><%= __('replay_load') %></button>
+            </form>
+            <p id="dropError" role="alert"></p>
+          </div>
+        </div>
+      </section>
+      <aside id="panel" hidden>
+        <dl id="metaList"></dl>
+        <p id="chartWarning" class="warning" hidden><%= __('replay_chart_mismatch') %></p>
+        <table id="judgeTable">
+          <thead>
+            <tr>
+              <th></th>
+              <th><%= __('replay_now') %></th>
+              <th><%= __('replay_final') %></th>
+              <th><%= __('replay_submitted') %></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <h2><%= __('replay_timing') %></h2>
+        <dl id="timingList"></dl>
+        <p class="note"><%= __('replay_cursor_note') %></p>
+      </aside>
+    </main>
+    <footer id="controls" hidden>
+      <canvas id="timeline"></canvas>
+      <div id="controlRow">
+        <button type="button" id="playButton" class="iconButton" aria-label="Play">▶</button>
+        <button type="button" id="prevIssue" class="textButton">⟨ <%= __('replay_prev_issue') %></button>
+        <button type="button" id="nextIssue" class="textButton"><%= __('replay_next_issue') %> ⟩</button>
+        <span id="timeText">0:00.000</span>
+        <label class="inline">
+          <span><%= __('replay_speed') %></span>
+          <select id="speedSelect">
+            <option value="0.25">0.25×</option>
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2×</option>
+          </select>
+        </label>
+        <label class="inline"
+          ><input type="checkbox" id="radiusToggle" checked />
+          <%= __('replay_radius') %></label
+        >
+        <label class="inline"
+          ><input type="checkbox" id="trailToggle" checked />
+          <%= __('replay_trail') %></label
+        >
+        <span id="shortcutText"><%= __('replay_shortcuts') %></span>
+      </div>
+    </footer>
+    <script nonce="<%= cspNonce %>">
+      const cdn = "<%= cdn %>";
+      const url = "<%= url %>";
+      const api = "<%= api %>";
+      const replayi18n = {
+        player: "<%= __('replay_player') %>",
+        chart: "<%= __('replay_chart') %>",
+        verdict: "<%= __('replay_verdict') %>",
+        received: "<%= __('replay_received') %>",
+        client: "<%= __('replay_client') %>",
+        screen: "<%= __('replay_screen') %>",
+        offsets: "<%= __('replay_offsets') %>",
+        score: "<%= __('replay_score') %>",
+        combo: "<%= __('replay_combo') %>",
+        mean: "<%= __('replay_mean') %>",
+        sd: "<%= __('replay_sd') %>",
+        far: "<%= __('replay_far') %>",
+        wall: "<%= __('replay_wall') %>",
+        pauses: "<%= __('replay_pauses') %>",
+        error: "<%= __('replay_error') %>",
+      };
+    </script>
+    <script src="/lib/howler.min.js"></script>
+    <script type="module" src="/js/replay.js"></script>
+  </body>
+</html>

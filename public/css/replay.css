@@ -1,0 +1,348 @@
+/**
+ * replay.css
+ * Replay viewer layout.
+ */
+:root {
+  --replay-bg: #0d0e12;
+  --replay-panel: #16181f;
+  --replay-rule: #2a2d38;
+  --replay-text: #e9eaf0;
+  --replay-muted: #8b8f9e;
+  --replay-accent: #6d5cff;
+  --replay-warn: #ffb547;
+  --replay-bad: #ff5d6c;
+  --panel-width: 360px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--replay-bg);
+  color: var(--replay-text);
+  font-family: var(--font-montserrat);
+  font-size: 13px;
+  cursor: var(--cursor-default);
+  overflow: hidden;
+}
+
+button,
+select,
+input,
+label.button {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+label.button,
+select {
+  cursor: var(--cursor-pointer);
+}
+
+/* ---- Header ------------------------------------------------------------ */
+
+#replayHeader {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--replay-rule);
+}
+
+#replayBrand {
+  white-space: nowrap;
+}
+
+#replayHeadline {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--replay-muted);
+}
+
+/* ---- Stage ------------------------------------------------------------- */
+
+#replayMain {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+#stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  background: #000;
+}
+
+#canvasFrame {
+  position: relative;
+  overflow: hidden;
+}
+
+#canvasBackground {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(18px) brightness(0.35);
+  transform: scale(1.1);
+}
+
+#replayCanvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#dropZone {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(13 14 18 / 0.92);
+}
+
+#dropZone.dragging #dropCard {
+  border-color: var(--replay-accent);
+}
+
+#dropZone[hidden] {
+  display: none;
+}
+
+#dropCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(440px, 90%);
+  padding: 32px;
+  border: 1px dashed var(--replay-rule);
+  border-radius: 12px;
+  text-align: center;
+}
+
+#dropTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.dropHint {
+  margin: 0;
+  color: var(--replay-muted);
+}
+
+#chartForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+#chartForm[hidden] {
+  display: none;
+}
+
+#chartForm label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+#chartForm input,
+#chartForm select {
+  width: 60%;
+}
+
+input,
+select {
+  padding: 4px 8px;
+  border: 1px solid var(--replay-rule);
+  border-radius: 6px;
+  background: var(--replay-panel);
+}
+
+#dropError {
+  margin: 0;
+  min-height: 1em;
+  color: var(--replay-bad);
+}
+
+.button {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--replay-accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.textButton {
+  padding: 4px 8px;
+  border: 1px solid var(--replay-rule);
+  border-radius: 6px;
+  background: transparent;
+}
+
+.textButton:hover,
+.iconButton:hover {
+  border-color: var(--replay-muted);
+}
+
+.iconButton {
+  width: 36px;
+  height: 30px;
+  border: 1px solid var(--replay-rule);
+  border-radius: 6px;
+  background: transparent;
+}
+
+/* ---- Panel ------------------------------------------------------------- */
+
+#panel {
+  width: var(--panel-width);
+  padding: 14px 16px;
+  border-left: 1px solid var(--replay-rule);
+  background: var(--replay-panel);
+  overflow-y: auto;
+}
+
+#panel[hidden] {
+  display: none;
+}
+
+#panel h2 {
+  margin: 18px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--replay-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+dt {
+  color: var(--replay-muted);
+}
+
+dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.warning {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgb(255 181 71 / 0.12);
+  color: var(--replay-warn);
+}
+
+.warning[hidden] {
+  display: none;
+}
+
+.mismatch {
+  color: var(--replay-bad);
+}
+
+#judgeTable {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+#judgeTable th,
+#judgeTable td {
+  padding: 3px 0 3px 10px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+#judgeTable th {
+  font-weight: 500;
+  color: var(--replay-muted);
+}
+
+#judgeTable td:first-child {
+  padding-left: 0;
+  text-align: left;
+  color: var(--replay-muted);
+}
+
+.note {
+  margin: 16px 0 0;
+  color: var(--replay-muted);
+  line-height: 1.5;
+}
+
+/* ---- Controls ---------------------------------------------------------- */
+
+#controls {
+  border-top: 1px solid var(--replay-rule);
+  background: var(--replay-panel);
+}
+
+#controls[hidden] {
+  display: none;
+}
+
+#timeline {
+  display: block;
+  width: 100%;
+  height: 72px;
+  cursor: var(--cursor-pointer);
+}
+
+#controlRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 8px 16px 10px;
+}
+
+#timeText {
+  min-width: 150px;
+  font-variant-numeric: tabular-nums;
+}
+
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#shortcutText {
+  margin-left: auto;
+  color: var(--replay-muted);
+}
