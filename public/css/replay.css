@@ -346,3 +346,11 @@ dd {
   margin-left: auto;
   color: var(--replay-muted);
 }
+
+#prevIssue::before {
+  content: "⟨ ";
+}
+
+#nextIssue::after {
+  content: " ⟩";
+}
