@@ -1374,8 +1374,10 @@ const showResumePrompt = () => {
 
 const unpause = () => {
   if (isResumeBlocked()) return;
-  logEvent("resume");
-  emitPlay("play:resume");
+  if (recordStartMs) {
+    logEvent("resume");
+    emitPlay("play:resume");
+  }
   isPaused = false;
   floatingResumeContainer.style.opacity = 0;
   setTimeout(() => {
