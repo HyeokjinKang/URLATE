@@ -305,6 +305,7 @@
   "replay_submitted": "Submitted",
   "replay_timing": "Timing",
   "replay_cursor_note": "The cursor is only logged on inputs, so its path between them is a straight-line guess. A faded cursor means the guess spans more than 0.3 seconds.",
+  "replay_cursor_track_note": "This log samples the cursor 30 times a second, so its path between inputs is shown as recorded. Turn on input marks to see the recent path as a line.",
   "replay_prev_issue": "Previous mistake",
   "replay_next_issue": "Next mistake",
   "replay_speed": "Speed",

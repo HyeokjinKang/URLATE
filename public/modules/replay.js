@@ -23,9 +23,36 @@ const toEvent = (row) => ({
 });
 
 /**
+ * Decode the cursor track that player.js encodeCursorTrack writes into points sorted by song time.
+ * @param {{ hz: number, scale: number, data: number[] } | undefined} cursor
+ * @returns {{ seekMs: number, wallMs: number, x: number, y: number }[]}
+ */
+export const decodeCursorTrack = (cursor) => {
+  if (!cursor || !Array.isArray(cursor.data) || !(cursor.scale > 0)) return [];
+  const { data, scale } = cursor;
+  const points = [];
+  let wallMs = 0;
+  let seekMs = 0;
+  let x = 0;
+  let y = 0;
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    wallMs += Number(data[i]);
+    seekMs += Number(data[i + 1]);
+    x += Number(data[i + 2]);
+    y += Number(data[i + 3]);
+    if (!Number.isFinite(wallMs + seekMs + x + y)) return [];
+    points.push({ seekMs, wallMs, x: x / scale, y: y / scale });
+  }
+  return points;
+};
+
+const bySongTime = (a, b) => a.seekMs - b.seekMs || a.wallMs - b.wallMs;
+
+/**
  * Read a replay log as the backend stores it (an envelope with `replay`) or a bare `{ v: 2, events }` record.
  * @param {string} text
- * @returns {{ meta: object, settings: object, events: object[], client: string | null }}
+ * `path` is every known cursor position (the cursor track and the events) sorted by song time.
+ * @returns {{ meta: object, settings: object, events: object[], track: object[], path: object[], client: string | null }}
  */
 export const parseReplayFile = (text) => {
   const data = JSON.parse(text);
@@ -36,8 +63,10 @@ export const parseReplayFile = (text) => {
   if (replay.v != 2) throw new Error(`Unsupported replay version: ${replay.v}`);
   const meta = replay === data ? {} : data;
   const events = replay.events.filter((row) => Array.isArray(row) && row.length >= 8).map(toEvent);
-  events.sort((a, b) => a.seekMs - b.seekMs || a.wallMs - b.wallMs);
-  return { meta, settings: replay.settings ?? {}, events, client: replay.client ?? null };
+  events.sort(bySongTime);
+  const track = decodeCursorTrack(replay.cursor);
+  const path = track.length ? [...track, ...events].sort(bySongTime) : events;
+  return { meta, settings: replay.settings ?? {}, events, track, path, client: replay.client ?? null };
 };
 
 export const rateFactor = (rate) => (rate >= 1 ? rate * 0.5 + 0.5 : rate * rate * 1.3 - 0.3);
@@ -53,7 +82,7 @@ export const lastAt = (events, seekMs) => {
   return low - 1;
 };
 
-/** Cursor position at a song time, interpolated between the logged events. `gap` is the ms between the two events. */
+/** Cursor position at a song time, interpolated between the logged points. `gap` is the ms between the two points. */
 export const cursorAt = (events, seekMs) => {
   if (!events.length) return { x: 0, y: 0, gap: Infinity };
   const i = lastAt(events, seekMs);
