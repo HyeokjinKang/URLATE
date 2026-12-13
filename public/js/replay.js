@@ -118,6 +118,8 @@ const readFile = async (file) => {
   try {
     const parsed = parseReplayFile(await file.text());
     replay = parsed;
+    $("cursorNote").hidden = parsed.track.length > 0;
+    $("cursorTrackNote").hidden = parsed.track.length == 0;
     const submitted = parsed.meta.submitted ?? {};
     const fileName = parsed.meta.fileName;
     const difficulty = Number(submitted.difficultySelection);
@@ -558,7 +560,30 @@ const drawHolds = (beats) => {
   }
 };
 
+const drawPath = (ms) => {
+  const end = lastAt(replay.track, ms);
+  if (end < 1) return;
+  ctx.save();
+  ctx.lineWidth = Math.max(1, canvasW / 700);
+  ctx.strokeStyle = "#ffffff";
+  for (let i = end; i > 0; i--) {
+    const a = replay.track[i - 1];
+    const b = replay.track[i];
+    const age = ms - b.seekMs;
+    if (age > TRAIL_MS) break;
+    const from = toCanvas(a.x, a.y);
+    const to = toCanvas(b.x, b.y);
+    ctx.globalAlpha = 0.6 * (1 - age / TRAIL_MS);
+    ctx.beginPath();
+    ctx.moveTo(from.cx, from.cy);
+    ctx.lineTo(to.cx, to.cy);
+    ctx.stroke();
+  }
+  ctx.restore();
+};
+
 const drawTrail = (ms) => {
+  if (replay.track.length) drawPath(ms);
   const end = lastAt(replay.events, ms);
   ctx.save();
   for (let i = end; i >= 0; i--) {
@@ -635,7 +660,7 @@ const drawScene = (ms) => {
   Draw.systemInfoUI({ speed: Number(timing.speedAt(beats).toFixed(2)), bpm: Number(timing.bpmAt(beats).toFixed(2)) });
   Draw.progressBarUI(Math.min(1, ms / songMs));
 
-  const cursor = cursorAt(replay.events, ms);
+  const cursor = cursorAt(replay.path, ms);
   if ($("trailToggle").checked) drawTrail(ms);
   if ($("radiusToggle").checked) drawRadius(cursor);
   ctx.save();

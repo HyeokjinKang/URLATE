@@ -305,6 +305,7 @@
   "replay_submitted": "제출",
   "replay_timing": "타이밍",
   "replay_cursor_note": "커서는 입력할 때만 기록되므로, 입력 사이의 움직임은 직선으로 추정한 것입니다. 커서가 흐리면 0.3초 넘게 추정 중이라는 뜻입니다.",
+  "replay_cursor_track_note": "커서 위치를 초당 30번 기록한 로그라서 입력 사이의 움직임도 기록된 그대로 보여 줍니다. 입력 자국을 켜면 지나온 궤적이 선으로 남습니다.",
   "replay_prev_issue": "이전 실수",
   "replay_next_issue": "다음 실수",
   "replay_speed": "재생 속도",
