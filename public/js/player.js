@@ -400,6 +400,7 @@ const settingApply = () => {
 const playSong = () => {
   if (!recordStartMs) {
     recordStartMs = performance.now();
+    resetCursorTrack();
     startPlaySession();
   }
   song.play();
@@ -511,7 +512,58 @@ const replayLog = () => ({
     patternHash,
   },
   events: record,
+  cursor: encodeCursorTrack(),
 });
+
+/* ---- Cursor track ------------------------------------------------------- */
+
+const CURSOR_HZ = 30;
+const CURSOR_INTERVAL_MS = 1000 / CURSOR_HZ;
+const CURSOR_SCALE = 10;
+const CURSOR_STRIDE = 4;
+
+let cursorTrack = new Int32Array(0);
+let cursorSamples = 0;
+let nextCursorSampleMs = 0;
+
+const resetCursorTrack = () => {
+  const playMs = (song.duration() * 1000) / rate;
+  const capacity = (Math.ceil(playMs / CURSOR_INTERVAL_MS) + CURSOR_HZ * 10) * CURSOR_STRIDE;
+  if (cursorTrack.length < capacity) cursorTrack = new Int32Array(capacity);
+  cursorSamples = 0;
+  nextCursorSampleMs = 0;
+};
+
+const sampleCursor = (songMs) => {
+  const wallMs = performance.now() - recordStartMs;
+  if (wallMs < nextCursorSampleMs) return;
+  nextCursorSampleMs = (Math.floor(wallMs / CURSOR_INTERVAL_MS) + 1) * CURSOR_INTERVAL_MS;
+  let offset = cursorSamples * CURSOR_STRIDE;
+  if (offset + CURSOR_STRIDE > cursorTrack.length) {
+    const grown = new Int32Array(cursorTrack.length * 2 + CURSOR_STRIDE * CURSOR_HZ * 10);
+    grown.set(cursorTrack);
+    cursorTrack = grown;
+  }
+  cursorTrack[offset++] = Math.round(wallMs);
+  cursorTrack[offset++] = Math.round(songMs);
+  cursorTrack[offset++] = Math.round(mouseX * CURSOR_SCALE);
+  cursorTrack[offset] = Math.round(mouseY * CURSOR_SCALE);
+  cursorSamples++;
+};
+
+/**
+ * Cursor positions sampled at most once per 1/hz second of wall time while the song plays.
+ * data is flat [wallMs, seekMs, x, y, ...] per sample, each value stored as the difference from the previous sample
+ * (the first from 0). x and y are mouseX and mouseY multiplied by scale.
+ */
+const encodeCursorTrack = () => {
+  const length = cursorSamples * CURSOR_STRIDE;
+  const data = new Array(length);
+  for (let i = 0; i < length; i++) {
+    data[i] = i < CURSOR_STRIDE ? cursorTrack[i] : cursorTrack[i] - cursorTrack[i - CURSOR_STRIDE];
+  }
+  return { hz: CURSOR_HZ, scale: CURSOR_SCALE, data };
+};
 
 const eraseCnt = () => {
   ctx.clearRect(0, 0, canvasW, canvasH);
@@ -532,7 +584,8 @@ const cntRender = () => {
   try {
     if (!Draw) return;
     const now = Date.now();
-    const seekMs = song.seek() * 1000 + visualSync;
+    const songMs = song.seek() * 1000;
+    const seekMs = songMs + visualSync;
     const beats = calcBeats(seekMs);
 
     if (window.devicePixelRatio != pixelRatio) {
@@ -595,6 +648,7 @@ const cntRender = () => {
     let renderDuration = 5 / speed;
 
     if (auto && song.playing()) auto.step(beats, { x: mouseX, y: mouseY });
+    if (recordStartMs && !isPaused && song.playing()) sampleCursor(songMs);
 
     let start = lowerBound(pattern.patterns, beats - noteMaxDuration);
     let end = upperBound(pattern.patterns, beats + renderDuration);
