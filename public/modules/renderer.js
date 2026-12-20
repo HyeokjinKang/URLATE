@@ -803,7 +803,7 @@ export default class Renderer {
         ctx.globalAlpha = 1 - easeInQuad(t);
         ctx.strokeStyle = gradient;
         ctx.lineCap = "round";
-        ctx.lineWidth = (beam.LINE_WIDTH * unit + 0.6) * (1 - 0.7 * t);
+        ctx.lineWidth = beam.LINE_WIDTH * unit * (1 - beam.TAPER * t);
         ctx.beginPath();
         ctx.moveTo(cx, cy + up * tail);
         ctx.lineTo(cx, cy + up * head);
@@ -829,7 +829,7 @@ export default class Renderer {
       ctx.globalAlpha = (1 - easeInQuad(t)) * (i === 0 ? 1 : 0.8 - i * 0.1);
       if (i === 0) ctx.strokeStyle = "#FFFFFF";
       else this.#applyStyle(style.skinPart, 0, 0, w, 100, true);
-      ctx.lineWidth = chevron.LINE_WIDTH * unit * (1 - 0.8 * t) + 0.5;
+      ctx.lineWidth = chevron.LINE_WIDTH * unit * (1 - chevron.TAPER * t);
       ctx.beginPath();
       ctx.moveTo(-half, half * chevron.DEPTH);
       ctx.lineTo(0, 0);
