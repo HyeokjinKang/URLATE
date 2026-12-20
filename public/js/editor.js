@@ -1001,7 +1001,7 @@ const tmlRender = () => {
     //Timeline time line + text
     timelineElementNum = tmlRows.total;
     tmlCtx.fillStyle = "#FFF";
-    tmlCtx.fillRect(0, 0, tmlCanvasW, startY);
+    tmlCtx.fillRect(0, 0, tmlVisibleW(), startY);
     tmlCtx.font = `${tmlCanvasH / 16}px ${FONT_STACK}`;
     tmlCtx.textAlign = "center";
     tmlCtx.textBaseline = "bottom";
@@ -1030,8 +1030,8 @@ const tmlRender = () => {
     //Cover the overflowed
     tmlCtx.fillStyle = "#FFF";
     tmlCtx.fillRect(0, 0, tmlStartX, startY);
-    tmlCtx.fillRect(0, endY, tmlCanvasW, tmlCanvasH - endY);
-    tmlCtx.fillRect(endX, startY, tmlCanvasW, tmlCanvasH);
+    tmlCtx.fillRect(0, endY, tmlVisibleW(), tmlCanvasH - endY);
+    tmlCtx.fillRect(endX, startY, tmlVisibleW() - endX, tmlCanvasH);
 
     //Timeline time text
     tmlCtx.fillStyle = "#2f91ed";
