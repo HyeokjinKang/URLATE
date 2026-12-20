@@ -77,9 +77,10 @@ export const Config = {
       WIDTH_GROW: 0.35,
       WIDTH_STEP: 0.06,
       DEPTH: 0.6,
-      LINE_WIDTH: 4,
+      LINE_WIDTH: 5,
+      TAPER: 0.4,
     },
-    BEAM: { LIFETIME: 300, START: 1, TAIL: 0.4, REACH: 2.6, LINE_WIDTH: 3 },
+    BEAM: { LIFETIME: 300, START: 1, TAIL: 0.4, REACH: 2.6, LINE_WIDTH: 3.5, TAPER: 0.4 },
     DUST: { COUNT: 6, CONE: 0.7 },
   },
   HOLD_EFFECT: {
