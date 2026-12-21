@@ -2961,7 +2961,9 @@ const tmlRowHeight = () => tmlCanvasH / 11;
 
 const tmlVisibleRows = () => Math.floor((tmlCanvasH / 1.1 - tmlCanvasH / 6) / tmlRowHeight());
 
-const scrollRows = () => Math.max(0, timelineElementNum - tmlVisibleRows());
+const TML_BOTTOM_PADDING_ROWS = 2;
+
+const scrollRows = () => Math.max(0, timelineElementNum + TML_BOTTOM_PADDING_ROWS - tmlVisibleRows());
 
 const scrollRow = () => Math.round(-timelineYLoc / tmlRowHeight());
 
