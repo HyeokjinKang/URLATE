@@ -1,5 +1,5 @@
 /* global Howler, Howl, iziToast, url, api, cdn, syncAlert, timeAlert, copiedText, editori18n */
-let upperBound, lowerBound, escapeHtml;
+let upperBound, lowerBound, escapeHtml, hitSoundSrc, holdTickSoundSrc;
 let Factory, Updater, Renderer, getCos, getSin, calcAngleDegrees;
 let parsePattern, Timing, PATTERN_VERSION, GRADUAL_TRIGGERS;
 let createPreviewAutoPlay;
@@ -13,7 +13,7 @@ const modulesReady = (async () => {
       import("../modules/pattern.js"),
     ]);
 
-    ({ upperBound, lowerBound, getCos, getSin, calcAngleDegrees, escapeHtml } = utils);
+    ({ upperBound, lowerBound, getCos, getSin, calcAngleDegrees, escapeHtml, hitSoundSrc, holdTickSoundSrc } = utils);
     Factory = factory.default;
     Updater = updater.default;
     Renderer = renderer.default;
@@ -150,6 +150,7 @@ let autoPreviewToggle = false;
 let autoPreview = null;
 let autoClickedMs = -1;
 let autoClicks = [];
+let hitSound, holdTickSound;
 
 let selection = new Set();
 
@@ -170,8 +171,17 @@ const sortAsTiming = (a, b) => {
 };
 
 const settingApply = () => {
-  Howler.volume(settings.sound.volume.master * settings.sound.volume.music);
+  Howler.volume(settings.sound.volume.master);
   Howler.autoSuspend = false;
+  beep.volume(settings.sound.volume.music);
+  hitSound = new Howl({
+    src: [hitSoundSrc(settings.sound.hitSound)],
+    volume: settings.sound.volume.hitSound,
+  });
+  holdTickSound = new Howl({
+    src: [holdTickSoundSrc(settings.sound.hitSound)],
+    volume: settings.sound.volume.hitSound,
+  });
   volumeMaster.value = settings.sound.volume.master * 100;
   volumeMasterValue.textContent = settings.sound.volume.master * 100 + "%";
   volumeMaster.style.setProperty("--fill", `${volumeMaster.value}%`);
@@ -374,9 +384,7 @@ const songSelected = (isLoaded = false) => {
     format: ["ogg"],
     autoplay: false,
     loop: false,
-    onload: () => {
-      Howler.volume(settings.sound.volume.master * settings.sound.volume.music);
-    },
+    volume: settings.sound.volume.music,
     onend: () => {
       isTmlUpdateNeeded = true;
       controlBtn.classList.add("timeline-play");
@@ -1560,7 +1568,9 @@ const cntRender = () => {
     }
 
     if (isAutoPreviewing) {
-      const { cursor, hits } = autoPreview.step({ beats, pattern, timing, rate, destroyedBullets });
+      const { cursor, hits, ticks, releases } = autoPreview.step({ beats, pattern, timing, rate, destroyedBullets });
+      for (let i = 0; i < hits.length + releases.length; i++) hitSound.play();
+      for (let i = 0; i < ticks.length; i++) holdTickSound.play();
       for (const i of hits) {
         const note = pattern.patterns[i];
         autoClicks.push(
@@ -3053,7 +3063,7 @@ const settingChanged = (e, v) => {
     setTimeout(() => {
       overlayClose("volume");
     }, 1500);
-    Howler.volume(settings.sound.volume.master * settings.sound.volume.music);
+    Howler.volume(settings.sound.volume.master);
   }
 };
 
@@ -3349,6 +3359,8 @@ document.addEventListener("keydown", (e) => {
     } else if (ctrlDown && e.code == "KeyA") {
       e.preventDefault();
       selectAll();
+    } else if (e.code == "KeyA") {
+      toggleAutoPreview();
     } else if (e.code == "KeyH") {
       reflection(0);
     } else if (e.code == "KeyR") {

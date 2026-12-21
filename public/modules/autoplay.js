@@ -1,5 +1,5 @@
 import Updater from "./updater.js";
-import { lowerBound, upperBound } from "./utils.js";
+import { holdTickCount, lowerBound, upperBound } from "./utils.js";
 
 const SAMPLE_MS = 8;
 const HORIZON_MS = 3000;
@@ -329,6 +329,7 @@ export const createPreviewAutoPlay = () => {
   let cursor = null;
   let next = 0;
   let lastMs = null;
+  let holds = new Map();
 
   return {
     setScale: (scale) => planner.setScale(scale),
@@ -337,6 +338,7 @@ export const createPreviewAutoPlay = () => {
       planner.reset();
       cursor = null;
       lastMs = null;
+      holds = new Map();
     },
 
     step({ beats, pattern, timing, rate, destroyedBullets }) {
@@ -344,14 +346,35 @@ export const createPreviewAutoPlay = () => {
       const target = upperBound(patterns, beats);
       const ms = timing.msAt(beats);
       const hits = [];
+      const ticks = [];
+      const releases = [];
       const jumped = lastMs == null || ms < lastMs || ms - lastMs > PREVIEW_JUMP_MS * rate || target < next;
       if (jumped || !cursor) {
         planner.reset();
+        holds.clear();
         const previous = patterns[target - 1];
         cursor = previous ? { x: previous.x, y: previous.y } : { x: 0, y: 0 };
       } else {
-        for (let i = next; i < target; i++) hits.push(i);
+        for (let i = next; i < target; i++) {
+          hits.push(i);
+          if (patterns[i].value == 2) holds.set(i, 1);
+        }
         if (hits.length) planner.hit();
+        for (const [i, tick] of holds) {
+          const note = patterns[i];
+          if (!note || note.value != 2) {
+            holds.delete(i);
+            continue;
+          }
+          const last = holdTickCount(note.duration) - 1;
+          let nextTick = tick;
+          while (nextTick < last && note.beat + nextTick <= beats) nextTick++;
+          if (nextTick > tick) ticks.push(i);
+          if (note.beat + note.duration <= beats) {
+            releases.push(i);
+            holds.delete(i);
+          } else holds.set(i, nextTick);
+        }
       }
       next = target;
       lastMs = ms;
@@ -365,7 +388,7 @@ export const createPreviewAutoPlay = () => {
         due: false,
         bulletsAt: bulletsOf(pattern, timing, destroyedBullets),
       });
-      return { cursor, hits };
+      return { cursor, hits, ticks, releases };
     },
   };
 };
