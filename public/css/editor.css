@@ -284,7 +284,7 @@ body {
   flex-direction: column;
   align-items: center;
   position: relative;
-  z-index: 5;
+  z-index: 6;
   width: 25vw;
   height: 100vh;
   background-color: #fff;
