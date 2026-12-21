@@ -820,10 +820,6 @@ const tmlRender = () => {
   try {
     //Initialize
     eraseTml();
-    tmlCtx.save();
-    tmlCtx.beginPath();
-    tmlCtx.rect(0, 0, tmlVisibleW(), tmlCanvasH);
-    tmlCtx.clip();
     const seekMs = song.seek() * 1000;
     const beats = timing.beatAt(seekMs);
     const tmlStartX = tmlCanvasW / 10, //timeline(element view) start X
@@ -1196,8 +1192,6 @@ const tmlRender = () => {
   } catch (e) {
     displayMessage("Error", `[Runtime] ${e}`);
     console.error(e);
-  } finally {
-    tmlCtx.restore();
   }
 };
 
