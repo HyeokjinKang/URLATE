@@ -3,7 +3,6 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
     <title>Editor</title>
     <link rel="preconnect" href="<%= cdn %>" crossorigin />
     <link rel="stylesheet" href="/css/fonts.css" />
@@ -40,7 +39,7 @@
           >
           <h2>Select Song</h2>
           <select id="songSelectBox" class="clickable"></select>
-          <input type="button" class="initlalButtons" value="Select" data-action="songSelected" />
+          <input type="button" class="songSelectButton" value="Select" data-action="songSelected" />
         </div>
       </div>
     </div>
@@ -836,6 +835,7 @@
         textAlign: "<%= __('editor_toast_text_align') %>",
         textBaseline: "<%= __('editor_toast_text_baseline') %>",
         wrongElement: "<%= __('editor_toast_wrong_element') %>",
+        leave: "<%= __('editor_leave') %>",
         songNotLoaded: "<%= __('editor_toast_song_not_loaded') %>",
         triggerDeletedMessage: "<%= __('editor_toast_trigger_deleted_message') %>",
         nothingSelected: "<%= __('editor_toast_nothing_selected') %>",
