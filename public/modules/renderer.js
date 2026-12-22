@@ -2,7 +2,7 @@
  * renderer.js
  * Canvas drawing for the game.
  */
-import { Config, JudgeSkin, KeyInputColors, DiffColors, TimingColors } from "./constants.js";
+import { Config, JudgeSkin, KeyInputColors, DiffColors, TimingColors, ChangeColors } from "./constants.js";
 import {
   getSin,
   getCos,
@@ -45,6 +45,10 @@ export default class Renderer {
     this.animState = {
       score: { current: 0, start: 0, target: 0, startTime: 0 },
       combo: { value: 0, startTime: 0 },
+      systemInfo: {
+        speed: { value: null, direction: 0, startTime: 0 },
+        bpm: { value: null, direction: 0, startTime: 0 },
+      },
     };
 
     this.cacheConfig();
@@ -169,6 +173,15 @@ export default class Renderer {
     const judgeTimingSize = Math.max(8, Math.round(judgeSize * Config.JUDGE_EFFECT.TIMING.SIZE));
     this.CONFIG.JUDGE_EFFECT = { SIZE: judgeSize, TIMING_SIZE: judgeTimingSize };
     const systemInfoSize = ~~(this.canvasH / 60);
+    const systemInfoValueSize = Math.round(this.canvasH / 54);
+    const statValueSize = Math.round(this.canvasH / 45);
+    const statLabelSize = Math.max(9, Math.round(this.canvasH / 90));
+    this.CONFIG.SYSTEM_INFO = {
+      SIZE: systemInfoValueSize,
+      VALUE_SIZE: statValueSize,
+      LABEL_SIZE: statLabelSize,
+      MARGIN: Math.round(this.canvasH / 45),
+    };
     this.FONT = {
       debug: `600 ${defaultSize}px ${_F}`,
       judge: `${Config.JUDGE_EFFECT.FONT_WEIGHT} ${judgeSize}px ${_F}`,
@@ -177,6 +190,10 @@ export default class Renderer {
       scorePanel: `700 ${scorePanelSize}px ${_F}`,
       combo: [400, 500, 600].map((weight) => `${weight} ${defaultSize}px ${_F}`),
       systemInfo: `600 ${systemInfoSize}px ${_F}`,
+      systemInfoValue: `700 ${systemInfoValueSize}px ${_F}`,
+      systemInfoUnit: `400 ${systemInfoValueSize}px ${_F}`,
+      statValue: `700 ${statValueSize}px ${_F}`,
+      statLabel: `500 ${statLabelSize}px ${_F}`,
     };
   }
 
@@ -185,6 +202,10 @@ export default class Renderer {
     this.animState = {
       score: { current: 0, start: 0, target: 0, startTime: 0 },
       combo: { value: 0, startTime: 0 },
+      systemInfo: {
+        speed: { value: null, direction: 0, startTime: 0 },
+        bpm: { value: null, direction: 0, startTime: 0 },
+      },
     };
   }
 
@@ -1376,26 +1397,55 @@ export default class Renderer {
   }
 
   /**
-   * Draw the progress bar at the bottom.
-   * @param {number} percentage - progress, 0 to 1
+   * Get the beat pulse.
+   * @param {number} [beats] - current beat
+   * @returns {number} 1 on the beat, fading to 0
    */
-  progressBarUI(percentage) {
-    const { ctx, canvasW, canvasH } = this;
+  #beatPulse(beats) {
+    return beats === undefined ? 0 : (1 - (beats - Math.floor(beats))) ** 2;
+  }
 
-    const rectX = canvasW / 2 - canvasW / 14;
-    const rectY = canvasH - canvasH / 80 - canvasH / 200;
-    const rectWidth = canvasW / 7;
-    const rectHeight = canvasH / 200;
+  /**
+   * Draw the progress line along the bottom edge.
+   * @param {number} percentage - progress, 0 to 1
+   * @param {number} [beats] - current beat, pulses the playhead
+   */
+  progressBarUI(percentage, beats) {
+    const { ctx, canvasW, canvasH } = this;
+    const unit = canvasH / 1080;
+    const height = Math.max(2, Math.round(4 * unit));
+    const headX = canvasW * Math.min(1, Math.max(0, percentage));
+    const pulse = this.#beatPulse(beats);
 
     ctx.save();
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "#fff";
     ctx.fillStyle = "#fff";
 
-    ctx.beginPath();
-    ctx.strokeRect(rectX, rectY, rectWidth, rectHeight);
-    ctx.fillRect(rectX, rectY, rectWidth * percentage, rectHeight);
+    // Track
+    ctx.globalAlpha = 0.16;
+    ctx.fillRect(0, canvasH - height, canvasW, height);
+
+    // Fill
+    const fill = ctx.createLinearGradient(0, 0, Math.max(1, headX), 0);
+    fill.addColorStop(0, "rgba(255, 255, 255, 0.35)");
+    fill.addColorStop(1, "#fff");
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, canvasH - height, headX, height);
+
+    // Playhead
+    const radius = 54 * unit;
+    const glow = ctx.createRadialGradient(headX, canvasH, 0, headX, canvasH, radius);
+    glow.addColorStop(0, "#fff");
+    glow.addColorStop(0.35, "rgba(255, 255, 255, 0.28)");
+    glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.globalAlpha = 0.22 + 0.4 * pulse;
+    ctx.fillStyle = glow;
+    ctx.fillRect(headX - radius, canvasH - radius, radius * 2, radius);
+    const headWidth = Math.max(2, 3 * unit);
+    const headHeight = (9 + 5 * pulse) * unit;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(headX - headWidth / 2, canvasH - headHeight, headWidth, headHeight);
     ctx.restore();
   }
 
@@ -1489,36 +1539,178 @@ export default class Renderer {
   }
 
   /**
+   * Get how recently a displayed value changed.
+   * @param {"speed" | "bpm"} key
+   * @param {number} value
+   * @param {boolean} animate - false takes the value without a highlight
+   * @returns {{ highlight: number, direction: number }} highlight is 1 right after a change, fading to 0
+   */
+  #systemInfoChange(key, value, animate) {
+    const state = this.animState.systemInfo[key];
+    const now = Date.now();
+    if (state.value !== null && state.value !== value) {
+      state.direction = Math.sign(value - state.value);
+      state.startTime = now;
+    }
+    if (!animate) state.startTime = 0;
+    state.value = value;
+    return { highlight: Math.max(0, 1 - (now - state.startTime) / 800), direction: state.direction };
+  }
+
+  #speedText(speed) {
+    return Number.isInteger(speed) ? speed.toFixed(1) : String(speed);
+  }
+
+  /**
+   * Draw the arrow shown while a value changes.
+   * @param {number} x - centre
+   * @param {number} y - centre
+   * @param {number} size - half width
+   * @param {{ highlight: number, direction: number }} change
+   */
+  #changeArrow(x, y, size, { highlight, direction }) {
+    if (highlight <= 0) return;
+    const { ctx } = this;
+    const h = size * 0.7 * direction;
+    ctx.save();
+    ctx.globalAlpha = highlight;
+    ctx.fillStyle = direction > 0 ? ChangeColors.up : ChangeColors.down;
+    ctx.beginPath();
+    ctx.moveTo(x - size, y + h);
+    ctx.lineTo(x + size, y + h);
+    ctx.lineTo(x, y - h);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /**
+   * Draw a value under its label.
+   * @param {object} stat - { x, label, value, change?, alignRight? } (x is the right edge with alignRight)
+   */
+  #stat({ x, label, value, change, alignRight = false }) {
+    const { ctx, canvasH } = this;
+    const { VALUE_SIZE, LABEL_SIZE, MARGIN } = this.CONFIG.SYSTEM_INFO;
+    const valueY = canvasH - MARGIN;
+    const labelY = valueY - VALUE_SIZE * 0.95;
+
+    ctx.textAlign = alignRight ? "right" : "left";
+    ctx.font = this.FONT.statLabel;
+    ctx.globalAlpha = 0.6;
+    ctx.fillText(label, x, labelY);
+    if (change) {
+      const arrowX = x + ctx.measureText(label).width + LABEL_SIZE * 0.85;
+      this.#changeArrow(arrowX, labelY - LABEL_SIZE * 0.32, LABEL_SIZE * 0.36, change);
+    }
+
+    ctx.font = this.FONT.statValue;
+    ctx.globalAlpha = 0.85 + 0.15 * (change?.highlight ?? 0);
+    ctx.fillText(value, x, valueY);
+  }
+
+  /**
+   * Draw a bold value with its unit.
+   * @param {object} item - { x, y, value, unit, change, alignRight?, unitFirst? } (x is the right edge with alignRight)
+   */
+  #systemInfoItem({ x, y, value, unit, change, alignRight = false, unitFirst = false }) {
+    const { ctx } = this;
+    const size = this.CONFIG.SYSTEM_INFO.SIZE;
+    const textY = y + size * 0.04;
+    const gap = size * 0.32;
+    const { highlight } = change;
+
+    ctx.font = this.FONT.systemInfoUnit;
+    const unitWidth = ctx.measureText(unit).width;
+    ctx.font = this.FONT.systemInfoValue;
+    const valueWidth = ctx.measureText(value).width;
+    const left = alignRight ? x - valueWidth - gap - unitWidth : x;
+    const valueX = unitFirst ? left + unitWidth + gap : left;
+    const unitX = unitFirst ? left : left + valueWidth + gap;
+
+    ctx.globalAlpha = 0.75 + 0.25 * highlight;
+    ctx.fillText(value, valueX, textY);
+    ctx.font = this.FONT.systemInfoUnit;
+    ctx.globalAlpha = 0.5 + 0.3 * highlight;
+    ctx.fillText(unit, unitX, textY);
+
+    const arrowSize = size * 0.24;
+    this.#changeArrow(alignRight ? x + gap + arrowSize : x - gap - arrowSize, y, arrowSize, change);
+  }
+
+  /**
+   * Editor: speed and BPM on both sides of the canvas centre.
+   * @param {object} info - { speed, bpm, offset, y, animate } (offset is the distance from the centre)
+   */
+  songInfoUI({ speed, bpm, offset, y, animate }) {
+    const { ctx, canvasW } = this;
+
+    ctx.save();
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    this.#systemInfoItem({
+      x: canvasW / 2 - offset,
+      y,
+      value: this.#speedText(speed),
+      unit: "speed",
+      change: this.#systemInfoChange("speed", speed, animate),
+      alignRight: true,
+      unitFirst: true,
+    });
+    this.#systemInfoItem({
+      x: canvasW / 2 + offset,
+      y,
+      value: String(bpm),
+      unit: "bpm",
+      change: this.#systemInfoChange("bpm", bpm, animate),
+    });
+    ctx.restore();
+  }
+
+  /**
    * Draw the system info.
-   * @param {object} info - { speed, bpm, fps }
+   * @param {object} info - { speed, bpm, beats?, fps?, auto? }
    */
   systemInfoUI(info) {
     const { ctx, canvasW, canvasH } = this;
-    const { speed, bpm, fps, auto } = info;
+    const { speed, bpm, beats, fps, auto } = info;
+    const { VALUE_SIZE, MARGIN } = this.CONFIG.SYSTEM_INFO;
 
     ctx.save();
-    ctx.beginPath();
-
-    ctx.globalAlpha = 0.5;
     ctx.fillStyle = "#fff";
-    ctx.font = this.FONT.systemInfo;
-    ctx.textBaseline = "bottom";
+    ctx.textBaseline = "alphabetic";
 
     // Speed & BPM (bottom left)
     if (speed !== undefined && bpm !== undefined) {
-      ctx.textAlign = "left";
-      ctx.fillText(`Speed : ${speed}, BPM : ${bpm}`, canvasW / 100, canvasH - canvasH / 60);
+      const barWidth = Math.max(2, Math.round(canvasH / 400));
+      const barHeight = VALUE_SIZE * 1.5;
+      ctx.globalAlpha = 0.35 + 0.6 * this.#beatPulse(beats);
+      ctx.fillRect(MARGIN, canvasH - MARGIN - barHeight, barWidth, barHeight);
+
+      const speedX = MARGIN + barWidth + VALUE_SIZE * 0.45;
+      this.#stat({
+        x: speedX,
+        label: "speed",
+        value: this.#speedText(speed),
+        change: this.#systemInfoChange("speed", speed, true),
+      });
+      this.#stat({
+        x: speedX + VALUE_SIZE * 3.4,
+        label: "bpm",
+        value: String(bpm),
+        change: this.#systemInfoChange("bpm", bpm, true),
+      });
     }
 
     // FPS (bottom right)
-    if (fps !== undefined) {
-      ctx.textAlign = "right";
-      ctx.fillText(fps, canvasW - canvasW / 100, canvasH - canvasH / 70);
-    }
+    if (fps !== undefined) this.#stat({ x: canvasW - MARGIN, label: "fps", value: String(fps), alignRight: true });
 
+    // Auto play (top center)
     if (auto) {
+      ctx.globalAlpha = 0.5;
+      ctx.font = this.FONT.systemInfo;
+      ctx.textBaseline = "middle";
       ctx.textAlign = "center";
-      ctx.fillText("AUTO PLAY", canvasW / 2, canvasH - canvasH / 25);
+      ctx.fillText("AUTO PLAY", canvasW / 2, canvasH * 0.05 + canvasW / 200);
     }
 
     ctx.restore();

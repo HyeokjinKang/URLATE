@@ -1443,16 +1443,13 @@ const cntRender = () => {
     }
     cntCtx.globalAlpha = 1;
 
-    cntCtx.beginPath();
-    cntCtx.fillStyle = "rgba(255, 255, 255, 0.8)";
-    cntCtx.font = `700 ${canvasH / 50}px ${FONT_STACK}`;
-    cntCtx.textAlign = "center";
-    cntCtx.textBaseline = "top";
-    cntCtx.fillText(
-      `Speed : ${Number(nowSpeed.toFixed(2))}, BPM : ${Number(bpm.toFixed(2))}`,
-      canvasW / 2,
-      canvasH / 50,
-    );
+    Draw.songInfoUI({
+      speed: Number(nowSpeed.toFixed(2)),
+      bpm: Number(bpm.toFixed(2)),
+      offset: canvasW / 50,
+      y: canvasH / 34,
+      animate: song.playing(),
+    });
 
     // Editor only - Note & Bullet location live draw (when mode is "Add")
     if (mode == 2 && mouseMode == 0) {

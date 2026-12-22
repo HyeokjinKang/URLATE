@@ -172,4 +172,6 @@ export const KeyInputColors = {
   Empty: "#00000000",
 };
 
+export const ChangeColors = { up: "#FF8A5C", down: "#5CC8FF" };
+
 export const DiffColors = ["#31A97E", "#F0C21D", "#FF774B"];
