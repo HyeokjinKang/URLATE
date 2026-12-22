@@ -173,9 +173,11 @@ export default class Renderer {
     const judgeTimingSize = Math.max(8, Math.round(judgeSize * Config.JUDGE_EFFECT.TIMING.SIZE));
     this.CONFIG.JUDGE_EFFECT = { SIZE: judgeSize, TIMING_SIZE: judgeTimingSize };
     const systemInfoSize = ~~(this.canvasH / 60);
+    const systemInfoValueSize = Math.round(this.canvasH / 54);
     const statValueSize = Math.round(this.canvasH / 45);
     const statLabelSize = Math.max(9, Math.round(this.canvasH / 90));
     this.CONFIG.SYSTEM_INFO = {
+      SIZE: systemInfoValueSize,
       VALUE_SIZE: statValueSize,
       LABEL_SIZE: statLabelSize,
       MARGIN: Math.round(this.canvasH / 45),
@@ -188,6 +190,8 @@ export default class Renderer {
       scorePanel: `700 ${scorePanelSize}px ${_F}`,
       combo: [400, 500, 600].map((weight) => `${weight} ${defaultSize}px ${_F}`),
       systemInfo: `600 ${systemInfoSize}px ${_F}`,
+      systemInfoValue: `700 ${systemInfoValueSize}px ${_F}`,
+      systemInfoUnit: `400 ${systemInfoValueSize}px ${_F}`,
       statValue: `700 ${statValueSize}px ${_F}`,
       statLabel: `500 ${statLabelSize}px ${_F}`,
     };
@@ -1601,6 +1605,65 @@ export default class Renderer {
     ctx.font = this.FONT.statValue;
     ctx.globalAlpha = 0.85 + 0.15 * (change?.highlight ?? 0);
     ctx.fillText(value, x, valueY);
+  }
+
+  /**
+   * Draw a bold value with its unit.
+   * @param {object} item - { x, y, value, unit, change, alignRight?, unitFirst? } (x is the right edge with alignRight)
+   */
+  #systemInfoItem({ x, y, value, unit, change, alignRight = false, unitFirst = false }) {
+    const { ctx } = this;
+    const size = this.CONFIG.SYSTEM_INFO.SIZE;
+    const textY = y + size * 0.04;
+    const gap = size * 0.32;
+    const { highlight } = change;
+
+    ctx.font = this.FONT.systemInfoUnit;
+    const unitWidth = ctx.measureText(unit).width;
+    ctx.font = this.FONT.systemInfoValue;
+    const valueWidth = ctx.measureText(value).width;
+    const left = alignRight ? x - valueWidth - gap - unitWidth : x;
+    const valueX = unitFirst ? left + unitWidth + gap : left;
+    const unitX = unitFirst ? left : left + valueWidth + gap;
+
+    ctx.globalAlpha = 0.75 + 0.25 * highlight;
+    ctx.fillText(value, valueX, textY);
+    ctx.font = this.FONT.systemInfoUnit;
+    ctx.globalAlpha = 0.5 + 0.3 * highlight;
+    ctx.fillText(unit, unitX, textY);
+
+    const arrowSize = size * 0.24;
+    this.#changeArrow(alignRight ? x + gap + arrowSize : x - gap - arrowSize, y, arrowSize, change);
+  }
+
+  /**
+   * Editor: speed and BPM on both sides of the canvas centre.
+   * @param {object} info - { speed, bpm, offset, y, animate } (offset is the distance from the centre)
+   */
+  songInfoUI({ speed, bpm, offset, y, animate }) {
+    const { ctx, canvasW } = this;
+
+    ctx.save();
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    this.#systemInfoItem({
+      x: canvasW / 2 - offset,
+      y,
+      value: this.#speedText(speed),
+      unit: "speed",
+      change: this.#systemInfoChange("speed", speed, animate),
+      alignRight: true,
+      unitFirst: true,
+    });
+    this.#systemInfoItem({
+      x: canvasW / 2 + offset,
+      y,
+      value: String(bpm),
+      unit: "bpm",
+      change: this.#systemInfoChange("bpm", bpm, animate),
+    });
+    ctx.restore();
   }
 
   /**
