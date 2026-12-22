@@ -2,8 +2,6 @@
 
 // A 4xx/5xx response body isn't guaranteed to be JSON (a proxy's HTML error page,
 // for example), so check the status before parsing to avoid a misleading error.
-// Duplicated in index.js: both are classic scripts (they expose a GSI callback
-// globally), and sharing this would mean reworking how the views load scripts.
 function readJson(res) {
   if (!res.ok) {
     throw new Error(`${res.status} ${res.statusText}`);
@@ -23,7 +21,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } else if (data.status == "Not logined") {
         window.location.href = projectUrl;
       }
-      if (nameReg.test(data.tempName)) {
+      if (data.tempName && nameReg.test(data.tempName)) {
         document.getElementById("nickname").value = data.tempName;
       }
     })
@@ -64,13 +62,14 @@ const check = () => {
         "Content-Type": "application/json",
       },
     })
-      .then(readJson)
+      .then((res) => res.json())
       .then((data) => {
         if (data.result == "success") {
           window.location.href = `${projectUrl}/game`;
         } else {
           const reason = {
             "Exist Name": joini18n.nameExist,
+            Duplicated: joini18n.nameExist,
             "Reserved Name": joini18n.nameReserved,
           }[data.error];
           if (reason) {
