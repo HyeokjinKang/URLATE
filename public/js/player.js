@@ -108,11 +108,12 @@ let bullet = 0; // miss and bullet are tracked separately
 let mouseClicked = false;
 let menuAllowed = false;
 let mouseClickedMs = -1;
-let frameCounterMs = Date.now();
+let frameCounterMs = 0;
 let isMenuOpened = false;
 let isResultShowing = false;
 let resultMs = 0;
-let frameArray = [];
+const FPS_INTERVAL_MS = 500;
+let frameCount = 0;
 let fps = 0;
 let missPoint = [];
 let sens = 1,
@@ -727,15 +728,16 @@ const cntRender = () => {
       }
     }
 
-    let displayFPS;
     if (frameCounter) {
-      frameArray.push(1000 / (now - frameCounterMs));
-      if (frameArray.length == 10) {
-        fps = frameArray.reduce((sum, v) => sum + v, 0) / 10;
-        frameArray = [];
+      const frameMs = performance.now();
+      if (frameCounterMs == 0) frameCounterMs = frameMs;
+      else frameCount++;
+      const elapsed = frameMs - frameCounterMs;
+      if (elapsed >= FPS_INTERVAL_MS) {
+        if (elapsed < FPS_INTERVAL_MS * 4) fps = Math.round((frameCount * 1000) / elapsed);
+        frameCount = 0;
+        frameCounterMs = frameMs;
       }
-      displayFPS = fps.toFixed();
-      frameCounterMs = now;
     }
 
     if (keyInput.length > 0 && keyInputMemory != keyInput.length) {
@@ -775,7 +777,7 @@ const cntRender = () => {
     Draw.systemInfoUI({
       speed: Number(nowSpeed.toFixed(2)),
       bpm: Number(timing.bpmAt(beats).toFixed(2)),
-      fps: displayFPS,
+      fps: frameCounter ? fps : undefined,
       auto: autoPlay,
     });
     Draw.progressBarUI(percentage);
