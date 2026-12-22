@@ -69,8 +69,7 @@ const MESSAGES: Record<number, { key: string; title: string; description: string
 /**
  * Send the error response for a status code.
  *
- * Browser navigations get a page, everything else gets JSON: this server serves
- * both pages and the upload API, so neither format can be the only one.
+ * Browser navigations get a page, everything else gets JSON.
  */
 export const sendError = (req: Request, res: Response, status: number): void => {
   const message = MESSAGES[status] ?? MESSAGES[500];
@@ -102,7 +101,7 @@ export const sendError = (req: Request, res: Response, status: number): void => 
     );
     return;
   }
-  res.json({ result: "failed", message: title, error: description });
+  res.json({ result: "failed", error: title, description });
 };
 
 // Unknown path. Must sit after the routes and before errorHandler.
