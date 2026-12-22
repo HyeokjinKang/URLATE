@@ -777,10 +777,11 @@ const cntRender = () => {
     Draw.systemInfoUI({
       speed: Number(nowSpeed.toFixed(2)),
       bpm: Number(timing.bpmAt(beats).toFixed(2)),
+      beats,
       fps: frameCounter ? fps : undefined,
       auto: autoPlay,
     });
-    Draw.progressBarUI(percentage);
+    Draw.progressBarUI(percentage, beats);
 
     if (isPaused && !isMenuOpened && !isResultShowing) Draw.resumePoint({ x: resumeX, y: resumeY });
 
