@@ -124,8 +124,7 @@ let comboAlert = false,
   comboCount = 50;
 let comboAlertMs = 0,
   comboAlertCount = 0;
-let hide = {},
-  frameCounter;
+let frameCounter;
 let load = 0;
 let fileName = mode == "tutorial" ? "tutorial" : "";
 let paceLoaded = 0;
@@ -317,7 +316,10 @@ const applyPattern = (data) => {
     fetch(`${api}/profilePic/${encodeURIComponent(pattern.information.author)}`)
       .then((res) => res.json())
       .then((data) => {
-        document.getElementById("authorIcon").src = data.picture;
+        if (data.picture) document.getElementById("authorIcon").src = data.picture;
+      })
+      .catch((error) => {
+        console.error(`Failed to load the author picture.\n${error}`);
       });
     if (mode == "test") background = query.get("background");
     const track = tracks.find((t) => t.name == pattern.information.track);
@@ -355,6 +357,10 @@ const applyPattern = (data) => {
     onend: () => {
       calculateResult();
     },
+    onloaderror: (_, error) => {
+      alert(`Error occurred.\n${error}`);
+      console.error(`Error occurred.\n${error}`);
+    },
     onload: () => {
       Howler.autoSuspend = false;
       Howler.volume(settings.sound.volume.master);
@@ -387,11 +393,6 @@ const settingApply = () => {
   comboAlert = settings.game.comboAlert;
   comboCount = settings.game.comboCount;
   judgeSkin = settings.game.judgeSkin;
-  hide.perfect = settings.game.applyJudge.Perfect;
-  hide.great = settings.game.applyJudge.Great;
-  hide.good = settings.game.applyJudge.Good;
-  hide.bad = settings.game.applyJudge.Bad;
-  hide.miss = settings.game.applyJudge.Miss;
   frameCounter = settings.game.counter;
   volumeMasterInput.value = Math.round(settings.sound.volume.master * 100);
   volumeMasterValue.textContent = Math.round(settings.sound.volume.master * 100) + "%";
@@ -1750,6 +1751,7 @@ window.addEventListener("resize", () => {
 
 window.addEventListener("blur", () => {
   shiftDown = false;
+  new Set([...pressingKeys, ...Object.keys(keyPressing)]).forEach(checkHoldNote);
   if (menuAllowed && !isMenuOpened) openMenu();
 });
 
