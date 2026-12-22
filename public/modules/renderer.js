@@ -1097,7 +1097,7 @@ export default class Renderer {
   }
 
   /**
-   * Update the explosion particles and draw them.
+   * Draw the explosion particles.
    * @param {Array<object>} particles
    */
   explosions(particles) {
@@ -1821,7 +1821,7 @@ export default class Renderer {
    * Editor: connector line between notes.
    * @param {object} prevNote - { x, y }
    * @param {object} currNote - { x, y }
-   * @param {number} alpha - 0 ~ 255
+   * @param {number} alpha - 0 ~ 1
    */
   noteConnector(prevNote, currNote, alpha) {
     const { ctx } = this;
