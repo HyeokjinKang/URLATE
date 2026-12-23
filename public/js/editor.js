@@ -365,7 +365,7 @@ const dataLoaded = (event) => {
   reader.readAsText(file);
 };
 
-const songSelected = (isLoaded = false) => {
+const songSelected = (isLoaded = false, isUnsaved = false) => {
   if (!isLoaded) {
     setFileHandle(null);
     pattern.information = {
@@ -418,7 +418,8 @@ const songSelected = (isLoaded = false) => {
   document.getElementById("initialScreenContainer").style.display = "none";
   document.getElementById("editorMainContainer").style.display = "initial";
   initialize();
-  patternChanged();
+  recordHistory();
+  if (isUnsaved) markUnsaved();
   stopRenderFlag = false;
   window.requestAnimationFrame(cntRender);
 };
@@ -532,7 +533,7 @@ const initialize = (isFirstCalled) => {
       for (let i = 0; songSelectBox.options.length > i; i++) {
         if (songSelectBox.options[i].value == pattern.information.track) songSelectBox.selectedIndex = i;
       }
-      songSelected(true);
+      songSelected(true, localStorage.patternUnsaved != "false");
     }
   }
 };
@@ -543,6 +544,7 @@ const gotoMain = (isCalledByMain) => {
     if (song) song.stop();
     song = null;
     localStorage.removeItem("pattern");
+    localStorage.removeItem("patternUnsaved");
     setFileHandle(null);
     changeSettingsMode(-1);
     if (isSettingsOpened) toggleSettings();
@@ -1597,7 +1599,13 @@ const songPlayPause = () => {
   }
 };
 
+const markUnsaved = () => {
+  preventUnload = true;
+  songName.innerText = pattern.information.track + "*";
+};
+
 const markSaved = (data) => {
+  localStorage.patternUnsaved = false;
   if (JSON.stringify(pattern) !== data) return;
   preventUnload = false;
   songName.innerText = pattern.information.track;
@@ -1635,6 +1643,7 @@ const save = async (isSaveAs = false) => {
   };
   const data = JSON.stringify(pattern);
   localStorage.pattern = data;
+  localStorage.patternUnsaved = preventUnload;
   if (!("showSaveFilePicker" in window)) {
     let a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
@@ -2449,6 +2458,7 @@ const changeRate = (dir = 1) => {
 };
 
 const test = (isAuto = shiftDown) => {
+  localStorage.patternUnsaved = preventUnload;
   preventUnload = false;
   let trackSettingsForm = settingsPropertiesTextbox;
   pattern.information.track = trackSettingsForm[0].value;
@@ -2475,9 +2485,11 @@ const changeSplit = (isTriggeredByKey) => {
 };
 
 const patternChanged = () => {
-  preventUnload = true;
-  songName.innerText = pattern.information.track + "*";
+  markUnsaved();
+  recordHistory();
+};
 
+const recordHistory = () => {
   // Clear all following history from the current midpoint.
   if (patternSeek != patternHistory.length - 1) {
     patternHistory.splice(patternSeek + 1, patternHistory.length - 1 - patternSeek);
@@ -2500,8 +2512,7 @@ const restorePattern = (seek) => {
     settingsPropertiesTextbox[4].value = bpm;
     settingsPropertiesTextbox[5].value = speed;
     settingsPropertiesTextbox[6].value = offset;
-    preventUnload = true;
-    songName.innerText = pattern.information.track + "*";
+    markUnsaved();
   }
   selectedCntElement = { i: "", v1: "", v2: "" };
   selection.clear();
@@ -3228,6 +3239,8 @@ const reflection = (...dirs) => {
   patternChanged();
 };
 
+for (const textbox of [settingsPropertiesTextbox[2], settingsPropertiesTextbox[3]])
+  textbox.addEventListener("input", markUnsaved); //2: author, 3: comment
 document.getElementById("timelineContainer").addEventListener("wheel", scrollEvent);
 window.addEventListener("wheel", globalScrollEvent);
 
