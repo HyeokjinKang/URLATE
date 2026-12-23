@@ -1,4 +1,5 @@
 /* global Pace, Howler, Howl, iziToast, url, cdn, api, lang, confirmExit, clientVersion, recordi18n, toastTitles */
+import { saveSettings, renderVolume, createVolumeControl } from "../modules/settings.js";
 import { escapeHtml } from "../modules/utils.js";
 
 let upperBound,
@@ -65,7 +66,6 @@ const blackOverlayContainer = document.getElementById("blackOverlayContainer");
 const colorOverlayContainer = document.getElementById("colorOverlayContainer");
 const floatingResumeContainer = document.getElementById("floatingResumeContainer");
 const volumeMasterValue = document.getElementById("volumeMasterValue");
-const volumeOverlay = document.getElementById("volumeOverlay");
 const canvas = document.getElementById("componentCanvas");
 let ctx;
 const missCanvas = document.getElementById("missPointCanvas");
@@ -128,7 +128,6 @@ let frameCounter;
 let load = 0;
 let fileName = mode == "tutorial" ? "tutorial" : "";
 let paceLoaded = 0;
-let overlayTime = 0;
 let shiftDown = false;
 let currentTriggerIndex = 0;
 let nowSpeed = 1;
@@ -394,9 +393,7 @@ const settingApply = () => {
   comboCount = settings.game.comboCount;
   judgeSkin = settings.game.judgeSkin;
   frameCounter = settings.game.counter;
-  volumeMasterInput.value = Math.round(settings.sound.volume.master * 100);
-  volumeMasterValue.textContent = Math.round(settings.sound.volume.master * 100) + "%";
-  volumeMasterInput.style.setProperty("--fill", `${volumeMasterInput.value}%`);
+  renderVolume(volumeMasterInput, volumeMasterValue, settings.sound.volume.master);
 };
 
 const playSong = () => {
@@ -1446,25 +1443,7 @@ const unpause = () => {
 
 const resume = () => {
   if (isResumeBlocked()) return;
-  fetch(`${api}/settings`, {
-    method: "PUT",
-    credentials: "include",
-    body: JSON.stringify({
-      settings: settings,
-    }),
-    headers: {
-      "Content-Type": "application/json",
-    },
-  })
-    .then((res) => res.json())
-    .then((data) => {
-      if (data.result != "success") {
-        alert(`Error occurred.\n${data.error}`);
-      }
-    })
-    .catch((error) => {
-      alert(`Error occurred.\n${error}`);
-    });
+  saveSettings(settings);
   menuContainer.style.display = "none";
   isMenuOpened = false;
   lockPointer();
@@ -1513,7 +1492,6 @@ const retry = () => {
     missPoint = [];
     comboAlertMs = 0;
     comboAlertCount = 0;
-    overlayTime = 0;
     keyInput = [];
     record = [];
     recordStartMs = 0;
@@ -1573,51 +1551,15 @@ const finish = () => {
   window.location.href = `${url}/game?initialize=0`;
 };
 
-const settingChanged = (e, v) => {
-  if (v == "volumeMaster") {
-    settings.sound.volume.master = e.value / 100;
-    volumeMasterValue.textContent = e.value + "%";
-    volumeMasterInput.style.setProperty("--fill", `${volumeMasterInput.value}%`);
-    volumeMasterInput.value = Math.round(settings.sound.volume.master * 100);
-    overlayTime = Date.now();
-    setTimeout(() => {
-      overlayClose("volume");
-    }, 1500);
+const volumeControl = createVolumeControl({
+  getSettings: () => settings,
+  render: () => {
+    renderVolume(volumeMasterInput, volumeMasterValue, settings.sound.volume.master);
     Howler.volume(settings.sound.volume.master);
-  }
-};
-
-let volumeOverlayHeld = false;
-
-const overlayClose = (s) => {
-  if (s == "volume") {
-    if (volumeOverlayHeld || volumeOverlay.matches(":hover")) return;
-    if (overlayTime + 1400 <= Date.now()) {
-      volumeOverlay.classList.remove("overlayOpen");
-    }
-  }
-};
-
-const volumeOverlayRelease = () => {
-  if (!volumeOverlay.classList.contains("overlayOpen")) return;
-  overlayTime = Date.now();
-  setTimeout(() => {
-    overlayClose("volume");
-  }, 1500);
-};
-
-volumeOverlay.addEventListener("pointerdown", () => {
-  volumeOverlayHeld = true;
-});
-volumeOverlay.addEventListener("mouseleave", volumeOverlayRelease);
-window.addEventListener("pointerup", () => {
-  if (!volumeOverlayHeld) return;
-  volumeOverlayHeld = false;
-  volumeOverlayRelease();
+  },
 });
 
 let scrollTimer = 0;
-let volumeSaveTimeout;
 
 const globalScrollEvent = (e) => {
   if (scrollTimer == 0) {
@@ -1630,53 +1572,7 @@ const globalScrollEvent = (e) => {
     else delta = Math.max(-1, Math.min(1, e.deltaX));
     if (!settings.input.wheelReverse) delta *= -1;
     if (shiftDown) {
-      if (delta == 1) {
-        //UP
-        if (settings.sound.volume.master <= 0.95) {
-          settings.sound.volume.master = Math.round((settings.sound.volume.master + 0.05) * 100) / 100;
-        } else {
-          settings.sound.volume.master = 1;
-        }
-      } else {
-        //DOWN
-        if (settings.sound.volume.master >= 0.05) {
-          settings.sound.volume.master = Math.round((settings.sound.volume.master - 0.05) * 100) / 100;
-        } else {
-          settings.sound.volume.master = 0;
-        }
-      }
-      volumeMasterInput.value = Math.round(settings.sound.volume.master * 100);
-      volumeMasterValue.textContent = `${Math.round(settings.sound.volume.master * 100)}%`;
-      volumeMasterInput.style.setProperty("--fill", `${volumeMasterInput.value}%`);
-      Howler.volume(settings.sound.volume.master);
-      volumeOverlay.classList.add("overlayOpen");
-      overlayTime = Date.now();
-      setTimeout(() => {
-        overlayClose("volume");
-      }, 1500);
-      clearTimeout(volumeSaveTimeout);
-      volumeSaveTimeout = setTimeout(() => {
-        fetch(`${api}/settings`, {
-          method: "PUT",
-          credentials: "include",
-          body: JSON.stringify({
-            settings: settings,
-          }),
-          headers: {
-            "Content-Type": "application/json",
-          },
-        })
-          .then((res) => res.json())
-          .then((data) => {
-            if (data.result != "success") {
-              alert(`Error occurred.\n${data.error}`);
-            }
-          })
-          .catch((error) => {
-            alert(`Error occurred.\n${error}`);
-            console.error(`Error occurred.\n${error}`);
-          });
-      }, 1000);
+      volumeControl.step(delta == 1);
     } else {
       if (delta == 1) {
         //UP
@@ -1783,7 +1679,7 @@ document.addEventListener("dragstart", (event) => event.preventDefault());
 document.addEventListener("selectstart", (event) => event.preventDefault());
 
 document.querySelector(".volumeMaster").addEventListener("input", (event) => {
-  settingChanged(event.target, "volumeMaster");
+  volumeControl.set(event.target.value / 100);
 });
 document.getElementById("loadingContainer").addEventListener("click", requestStart);
 document.getElementById("retryButton").addEventListener("click", retry);
