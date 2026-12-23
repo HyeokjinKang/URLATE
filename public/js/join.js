@@ -46,12 +46,16 @@ document.getElementById("nickname").addEventListener(
   true,
 );
 
+let isJoining = false;
+
 const check = () => {
+  if (isJoining) return;
   if (!nameReg.test(document.getElementById("nickname").value)) {
     document.getElementById("name").classList.add("show");
   } else {
     document.getElementById("name").classList.remove("show");
     document.getElementById("nameExist").classList.remove("show");
+    isJoining = true;
     fetch(`${api}/auth/join`, {
       method: "POST",
       credentials: "include",
@@ -67,6 +71,7 @@ const check = () => {
         if (data.result == "success") {
           window.location.href = `${projectUrl}/game`;
         } else {
+          isJoining = false;
           const reason = {
             "Exist Name": joini18n.nameExist,
             Duplicated: joini18n.nameExist,
@@ -84,6 +89,7 @@ const check = () => {
         }
       })
       .catch((error) => {
+        isJoining = false;
         console.error(error);
         alert(joini18n.error);
       });
