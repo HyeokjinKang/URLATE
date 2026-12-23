@@ -119,6 +119,10 @@ let canvasW = 0,
   tmlCanvasW = 0,
   tmlCanvasH = 0;
 
+let isPatternStale = true;
+let passedTriggers = 0;
+let textTriggers = [];
+let endTriggerIndex = -1;
 let pattern = {
   information: {
     version: "1.1",
@@ -405,7 +409,8 @@ const songSelected = (isLoaded = false, isUnsaved = false) => {
   settingsPropertiesTextbox[5].value = pattern.information.speed;
   settingsPropertiesTextbox[6].value = pattern.information.offset;
   bpm = pattern.information.bpm;
-  timing = new Timing(pattern);
+  isPatternStale = true;
+  refreshPatternCache();
   offset = pattern.information.offset;
   speed = pattern.information.speed;
   document.getElementById("percentage").innerText = "100%";
@@ -1222,6 +1227,38 @@ const displayMessage = (type, message) => {
   errorCount++;
 };
 
+const refreshPatternCache = () => {
+  if (!isPatternStale) return;
+  isPatternStale = false;
+  timing = new Timing(pattern);
+  textTriggers = pattern.triggers.filter(({ value }) => value == 5);
+  endTriggerIndex = pattern.triggers.findIndex(({ value }) => value == 6);
+  passedTriggers = Infinity;
+};
+
+const trackDestroyedBullets = (end) => {
+  explodingBullets.clear();
+  const isRewound = end < passedTriggers;
+  if (isRewound) {
+    [prevDestroyedBullets, destroyedBullets] = [destroyedBullets, prevDestroyedBullets];
+    destroyedBullets.clear();
+    passedTriggers = 0;
+  }
+  const destroy = (i) => {
+    if (destroyedBullets.has(i)) return;
+    destroyedBullets.add(i);
+    if (!isRewound || !prevDestroyedBullets.has(i)) explodingBullets.add(i);
+  };
+  for (; passedTriggers < end; passedTriggers++) {
+    const { value, num, beat } = pattern.triggers[passedTriggers];
+    if (value == 0) destroy(num);
+    else if (value == 1) {
+      const bulletEnd = upperBound(pattern.bullets, beat);
+      for (let i = 0; i < bulletEnd; i++) destroy(i);
+    }
+  }
+};
+
 const cntRender = () => {
   if (!stopRenderFlag) window.requestAnimationFrame(cntRender);
   else return;
@@ -1247,9 +1284,6 @@ const cntRender = () => {
     pointingCntElement = mouseMode == 1 ? pointingTmlElement : { v1: "", v2: "", i: "" };
     [prevCreatedBullets, createdBullets] = [createdBullets, prevCreatedBullets];
     createdBullets.clear();
-    [prevDestroyedBullets, destroyedBullets] = [destroyedBullets, prevDestroyedBullets];
-    destroyedBullets.clear();
-    explodingBullets.clear();
 
     const tw = canvasW / 200;
     const th = canvasH / 200;
@@ -1259,7 +1293,7 @@ const cntRender = () => {
     // Calculate seeking position
     const isSongPlaying = song.playing();
     const seekMs = song.seek() * 1000;
-    timing = new Timing(pattern);
+    refreshPatternCache();
     const beats = Number(timing.beatAt(seekMs - (isSongPlaying ? offset + sync - visualSync : 0)).toPrecision(10));
 
     // Metronome
@@ -1295,41 +1329,14 @@ const cntRender = () => {
     // Track triggers from start to now
     let end = upperBound(pattern.triggers, beats);
     const nowSpeed = timing.speedAt(beats);
-    const renderTexts = [];
-    for (let i = 0; i < end; i++) {
-      if (pattern.triggers[i].value == 0) {
-        // Bullet Destroy
-        if (!destroyedBullets.has(pattern.triggers[i].num)) {
-          if (!prevDestroyedBullets.has(pattern.triggers[i].num)) {
-            explodingBullets.add(pattern.triggers[i].num);
-          }
-          destroyedBullets.add(pattern.triggers[i].num);
-        }
-      } else if (pattern.triggers[i].value == 1) {
-        // Bullet Destroy ALL
-        let bulletEnd = upperBound(pattern.bullets, pattern.triggers[i].beat);
-        for (let j = 0; j < bulletEnd; j++) {
-          if (!destroyedBullets.has(j)) {
-            if (!prevDestroyedBullets.has(j)) {
-              explodingBullets.add(j);
-            }
-            destroyedBullets.add(j);
-          }
-        }
-      } else if (pattern.triggers[i].value == 5) {
-        // Text
-        if (pattern.triggers[i].beat <= beats && beats <= pattern.triggers[i].beat + pattern.triggers[i].duration) {
-          renderTexts.push(pattern.triggers[i]);
-        }
-      } else if (pattern.triggers[i].value == 6) {
-        // End
-        song.stop();
-      }
-    }
+    trackDestroyedBullets(end);
+    if (endTriggerIndex != -1 && endTriggerIndex < end) song.stop();
 
     cntCtx.globalAlpha = globalAlpha;
 
-    for (let textObj of renderTexts) Draw.triggerText(textObj);
+    for (const trigger of textTriggers) {
+      if (trigger.beat <= beats && beats <= trigger.beat + trigger.duration) Draw.triggerText(trigger);
+    }
 
     // Note render
     let renderDuration = 5 / speed;
@@ -2141,6 +2148,7 @@ const timelineFollowMouse = (v1, v2, i) => {
         for (const { element, origin } of members) {
           element.beat = Number((origin.beat + delta).toPrecision(10));
         }
+        isPatternStale = true;
       }
       timelineFollowMouse(v1, v2, i);
       changeSettingsMode(v1, v2, i);
@@ -2490,6 +2498,8 @@ const patternChanged = () => {
 };
 
 const recordHistory = () => {
+  isPatternStale = true;
+
   // Clear all following history from the current midpoint.
   if (patternSeek != patternHistory.length - 1) {
     patternHistory.splice(patternSeek + 1, patternHistory.length - 1 - patternSeek);
@@ -2508,6 +2518,7 @@ const restorePattern = (seek) => {
   if (seek >= 0 && seek < patternHistory.length) {
     patternSeek = seek;
     pattern = structuredClone(patternHistory[seek]);
+    isPatternStale = true;
     ({ bpm, speed, offset } = pattern.information);
     settingsPropertiesTextbox[4].value = bpm;
     settingsPropertiesTextbox[5].value = speed;
@@ -2954,7 +2965,7 @@ const tmlScrollHorizontal = (direction, splitBy = split) => {
 };
 
 const seekToBeat = (beats) => {
-  timing = new Timing(pattern);
+  refreshPatternCache();
   const seek = timing.msAt(beats);
   song.seek(seek / 1000);
 
