@@ -76,9 +76,8 @@ socket.on("connect_error", (err) => {
     message: socketi18n.reconnecting,
     timeout: 2000,
   });
-  setTimeout(() => {
-    socket.connect();
-  }, 1000);
+  // The library only retries by itself when the transport failed, not when the server rejected the handshake.
+  if (!socket.active) setTimeout(() => socket.connect(), 1000);
   isErrorOccurred = true;
 });
 
