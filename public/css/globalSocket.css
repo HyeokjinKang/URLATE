@@ -117,3 +117,11 @@
   font-size: 1.1vh;
   font-weight: 500;
 }
+
+.achievementRewardBanner {
+  display: block;
+  height: 2vh;
+  aspect-ratio: 10 / 2.3;
+  object-fit: cover;
+  border-radius: 0.3vh;
+}

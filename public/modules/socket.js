@@ -1,4 +1,4 @@
-/* global io, iziToast, game, lang, alias, socketi18n, toastTitles */
+/* global io, iziToast, game, cdn, lang, alias, socketi18n, toastTitles */
 import { escapeHtml } from "./utils.js";
 
 const body = document.querySelector("body");
@@ -76,9 +76,8 @@ socket.on("connect_error", (err) => {
     message: socketi18n.reconnecting,
     timeout: 2000,
   });
-  setTimeout(() => {
-    socket.connect();
-  }, 1000);
+  // The library only retries by itself when the transport failed, not when the server rejected the handshake.
+  if (!socket.active) setTimeout(() => socket.connect(), 1000);
   isErrorOccurred = true;
 });
 
@@ -118,7 +117,7 @@ socket.on("achievement", (data) => {
           <div class="achievementLine"></div>
           <div class="achievementInnerRight">
             <span class="achievementRewardTitle">${escapeHtml(socketi18n[reward[0]])}</span>
-            <span class="achievementRewardDesc">${escapeHtml(getReward(reward[0], reward[1]))}</span>
+            <span class="achievementRewardDesc">${rewardHTML(reward[0], reward[1])}</span>
           </div>
         </div>`;
       achievementCount++;
@@ -130,7 +129,10 @@ socket.on("achievement", (data) => {
   }
 });
 
-const getReward = (type, id) => {
-  if (type == "reward") return "-";
-  if (type == "alias") return alias[id];
+const rewardHTML = (type, id) => {
+  if (type == "alias") return escapeHtml(alias[id]);
+  if (type == "banner") {
+    return `<img class="achievementRewardBanner" src="${cdn}/banners/${encodeURIComponent(id)}.webp" alt="${escapeHtml(id)}" />`;
+  }
+  return "-";
 };

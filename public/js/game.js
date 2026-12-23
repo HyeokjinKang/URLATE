@@ -108,19 +108,20 @@ const SONG_CACHE_MAX = 5;
 const songs = new Map();
 const getSong = (n) => {
   if (n < 0 || !tracks[n]) return null;
-  if (songs.has(n)) {
-    const s = songs.get(n);
-    songs.delete(n);
-    songs.set(n, s);
+  const { fileName } = tracks[n];
+  if (songs.has(fileName)) {
+    const s = songs.get(fileName);
+    songs.delete(fileName);
+    songs.set(fileName, s);
     return s;
   }
   const howl = new Howl({
-    src: [`${cdn}/tracks/preview/${tracks[n].fileName}.ogg`],
+    src: [`${cdn}/tracks/preview/${fileName}.ogg`],
     format: ["ogg"],
     autoplay: false,
     loop: true,
   });
-  songs.set(n, howl);
+  songs.set(fileName, howl);
   if (songs.size > SONG_CACHE_MAX) {
     const oldest = songs.keys().next().value;
     songs.get(oldest).unload();
@@ -553,7 +554,8 @@ document.addEventListener("DOMContentLoaded", () => {
             if (data.result == "success") {
               tracks = data.tracks;
               tracks.sort(sortAsName);
-              if (!restoreSortSettings()) tracksUpdate();
+              if (!restoreSortSettings()) renderTracks();
+              loadTrackRecords();
               Howler.volume(settings.sound.volume.master * settings.sound.volume.music);
               intro1video.volume = settings.sound.volume.master * settings.sound.volume.music;
               intro2video.volume = settings.sound.volume.master * settings.sound.volume.music;
@@ -684,9 +686,12 @@ const showTrackRank = (n) => {
   document.getElementsByClassName("ranks")[n].className = `ranks ${best}`;
 };
 
-const tracksUpdate = () => {
-  songs.forEach((s) => s.unload());
-  songs.clear();
+const showSelectedRank = () => {
+  const rank = trackRecords[songSelection]?.[difficultySelection].rank ?? "rankQ";
+  document.getElementsByClassName("ranks")[songSelection].className = `ranks ${rank}`;
+};
+
+const renderTracks = () => {
   let songList = "";
 
   for (let i = 0; i < tracks.length; i++) {
@@ -704,7 +709,10 @@ const tracksUpdate = () => {
   }
 
   selectSongContainer.innerHTML = songList;
+  tracks.forEach((_, i) => showTrackRank(i));
+};
 
+const loadTrackRecords = () => {
   const defaultRecord = () => ({
     rank: "rankQ",
     record: 0,
@@ -755,28 +763,28 @@ const tracksUpdate = () => {
 const sortSelected = (n, isInitializing) => {
   localStorage.sort = n;
   if (!isInitializing) saveSelectPreferences();
-  const currentSong = getSong(songSelection);
-  let seek = currentSong?.seek() ?? 0;
   Array.prototype.forEach.call(document.getElementsByClassName("sortText"), (e) => {
     if (e.classList.contains("selected")) e.classList.remove("selected");
   });
   document.getElementsByClassName("sortText")[n].classList.add("selected");
   const sortArray = [sortAsName, sortAsProducer, sortAsDifficulty, sortAsBPM];
-  currentSong?.stop();
-  const prevName = tracks[songSelection]?.fileName;
+  const selectedTrack = tracks[songSelection];
   const prevRecords = new Map(tracks.map((track, i) => [track.fileName, trackRecords[i]]));
   tracks.sort(sortAsName);
   tracks.sort(sortArray[n]);
   trackRecords = tracks.map((track) => prevRecords.get(track.fileName));
-  tracksUpdate();
-  const index = prevName ? tracks.findIndex((obj) => obj.fileName == prevName) : -1;
-  if (index != -1) songSelection = index;
-  if (!isInitializing && index != -1) songSelected(index, true, seek);
+  renderTracks();
+  if (!selectedTrack) return;
+  songSelection = tracks.indexOf(selectedTrack);
+  showSelectedRank();
+  const selectedElement = document.getElementsByClassName("songSelectionContainer")[songSelection];
+  selectedElement.classList.add("songSelected");
+  selectedElement.scrollIntoView({ behavior: "smooth", block: "nearest" });
 };
 
-const songSelected = (n, refreshed, seek) => {
+const songSelected = (n) => {
   loadingShow();
-  if (songSelection == n && !refreshed) {
+  if (songSelection == n) {
     //play
     if (JSON.parse(tracks[songSelection].difficulty)[difficultySelection] == 0) {
       alert(notAvailable);
@@ -815,14 +823,10 @@ const songSelected = (n, refreshed, seek) => {
     clearTimeout(songPlayTimeout);
     songPlayTimeout = setTimeout(() => {
       if (!targetSong) return;
-      const doPlay = () => {
-        targetSong.play();
-        if (seek) targetSong.seek(seek);
-      };
       if (targetSong.state() === "loaded") {
-        doPlay();
+        targetSong.play();
       } else {
-        targetSong.once("load", doPlay);
+        targetSong.once("load", () => targetSong.play());
       }
     }, 200);
   }
@@ -857,20 +861,21 @@ const songSelected = (n, refreshed, seek) => {
     songSelection != -1 ? 0 : 200,
   );
   if (songSelection != -1) showTrackRank(songSelection);
-  fetch(`${api}/trackInfo/${tracks[n].fileName}`, {
+  const track = tracks[n];
+  fetch(`${api}/trackInfo/${track.fileName}`, {
     method: "GET",
     credentials: "include",
   })
     .then((res) => res.json())
     .then((data) => {
-      if (songSelection != n) return;
+      if (tracks[songSelection] != track) return;
       data = data.info[0];
-      difficulties = JSON.parse(tracks[n].difficulty);
+      difficulties = JSON.parse(track.difficulty);
       bulletDensities = JSON.parse(data.bullet_density);
       noteDensities = JSON.parse(data.note_density);
       speeds = JSON.parse(data.speed);
       bpm = data.bpm;
-      updateDetails(n);
+      updateDetails(songSelection);
     })
     .catch((error) => {
       console.error(`Failed to load track info.\n${error}`);
@@ -1704,8 +1709,7 @@ const updateDetails = (n) => {
   document.getElementById("selectScoreValue").textContent = numberWithCommas(
     `${trackRecords[n][difficultySelection].record}`.padStart(9, "0"),
   );
-  document.getElementsByClassName("ranks")[n].className = "ranks";
-  document.getElementsByClassName("ranks")[n].classList.add(trackRecords[n][difficultySelection].rank);
+  showSelectedRank();
   let recordMedal = trackRecords[n][difficultySelection].medal;
   goldMedal.style.opacity = "0.1";
   silverMedal.style.opacity = "0.1";

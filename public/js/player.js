@@ -155,7 +155,7 @@ let keyInput = [];
 let keyInputMemory = 0;
 let keyInputTime = 0;
 let keyPressing = {};
-let pressingKeys = [];
+let pressingKeys = new Map();
 let medal = 1;
 let newRecordTime = 0;
 let effectMs = 0;
@@ -1140,7 +1140,7 @@ const showOverlay = () => {
   }, 100);
 };
 
-const compClicked = (isTyped, key, isWheel) => {
+const compClicked = (isTyped, key, isWheel, label = keyLabel(key, isWheel)) => {
   if (isMenuOpened || !menuAllowed || mouseClicked == key) return;
   if (!song.playing() && isPaused) {
     if (needsPointerLock()) lockPointer();
@@ -1157,12 +1157,12 @@ const compClicked = (isTyped, key, isWheel) => {
     const el = pointingCntElement[i];
     if (el.v1 === 0 && !destroyedNotes.has(el.i) && (el.v2 !== 1) == !isWheel) {
       if (el.v2 == 1 && pattern.patterns[el.i].direction != key) return;
-      hitNote(el.i, key, isWheel, beats);
+      hitNote(el.i, key, isWheel, beats, label);
       return;
     }
   }
-  keyInput.push({ judge: "Empty", key: keyLabel(key, isWheel), time: Date.now() });
-  if (song.playing()) logEvent("empty", -1, "", keyLabel(key, isWheel));
+  keyInput.push({ judge: "Empty", key: label, time: Date.now() });
+  if (song.playing()) logEvent("empty", -1, "", label);
   clickParticles.push(Factory.createClickDefault(mouseX, mouseY));
 };
 
@@ -1525,7 +1525,7 @@ const retry = () => {
     effectMs = 0;
     effectNum = -1;
     keyPressing = {};
-    pressingKeys = [];
+    pressingKeys.clear();
     auto?.reset();
     medal = 1;
     medals[0].classList.remove("hide");
@@ -1696,12 +1696,12 @@ const medalCheck = (n) => {
   }
 };
 
-const checkHoldNote = (key) => {
+const checkHoldNote = (key, label = key) => {
   const beats = calcBeats();
-  if (song.playing()) logEvent("up", -1, "", key);
+  if (song.playing()) logEvent("up", -1, "", pressingKeys.get(key) ?? label);
   mouseClicked = false;
   mouseClickedMs = Date.now();
-  if (pressingKeys.includes(key)) pressingKeys.splice(pressingKeys.indexOf(key), 1);
+  pressingKeys.delete(key);
   if (!Object.hasOwn(keyPressing, key)) return;
   const i = keyPressing[key];
   delete keyPressing[key];
@@ -1710,9 +1710,11 @@ const checkHoldNote = (key) => {
   releaseHoldNote(i, judgeReleaseTiming(framesFrom(note.beat + note.duration, beats)), beats);
 };
 
+const keyId = (e) => e.code || e.key;
+
 document.addEventListener("keydown", (e) => {
   if (e.repeat) return;
-  if (pressingKeys.includes(e.key)) return;
+  if (pressingKeys.has(keyId(e))) return;
   if (e.key == "Shift") {
     shiftDown = true;
   }
@@ -1731,8 +1733,8 @@ document.addEventListener("keydown", (e) => {
     } else if (inputMode == 2 && !(e.code == "KeyZ" || e.code == "KeyX")) {
       return;
     }
-    pressingKeys.push(e.key);
-    compClicked(true, e.key, false);
+    pressingKeys.set(keyId(e), e.key);
+    compClicked(true, keyId(e), false, e.key);
   }
 });
 
@@ -1742,7 +1744,7 @@ document.addEventListener("keyup", (e) => {
   } else if (e.key == "Shift") {
     shiftDown = false;
   }
-  checkHoldNote(e.key);
+  checkHoldNote(keyId(e), e.key);
 });
 
 window.addEventListener("resize", () => {
@@ -1751,7 +1753,7 @@ window.addEventListener("resize", () => {
 
 window.addEventListener("blur", () => {
   shiftDown = false;
-  new Set([...pressingKeys, ...Object.keys(keyPressing)]).forEach(checkHoldNote);
+  new Set([...pressingKeys.keys(), ...Object.keys(keyPressing)]).forEach((key) => checkHoldNote(key));
   if (menuAllowed && !isMenuOpened) openMenu();
 });
 

@@ -119,6 +119,10 @@ let canvasW = 0,
   tmlCanvasW = 0,
   tmlCanvasH = 0;
 
+let isPatternStale = true;
+let passedTriggers = 0;
+let textTriggers = [];
+let endTriggerIndex = -1;
 let pattern = {
   information: {
     version: "1.1",
@@ -365,7 +369,7 @@ const dataLoaded = (event) => {
   reader.readAsText(file);
 };
 
-const songSelected = (isLoaded = false) => {
+const songSelected = (isLoaded = false, isUnsaved = false) => {
   if (!isLoaded) {
     setFileHandle(null);
     pattern.information = {
@@ -405,7 +409,8 @@ const songSelected = (isLoaded = false) => {
   settingsPropertiesTextbox[5].value = pattern.information.speed;
   settingsPropertiesTextbox[6].value = pattern.information.offset;
   bpm = pattern.information.bpm;
-  timing = new Timing(pattern);
+  isPatternStale = true;
+  refreshPatternCache();
   offset = pattern.information.offset;
   speed = pattern.information.speed;
   document.getElementById("percentage").innerText = "100%";
@@ -418,7 +423,8 @@ const songSelected = (isLoaded = false) => {
   document.getElementById("initialScreenContainer").style.display = "none";
   document.getElementById("editorMainContainer").style.display = "initial";
   initialize();
-  patternChanged();
+  recordHistory();
+  if (isUnsaved) markUnsaved();
   stopRenderFlag = false;
   window.requestAnimationFrame(cntRender);
 };
@@ -532,7 +538,7 @@ const initialize = (isFirstCalled) => {
       for (let i = 0; songSelectBox.options.length > i; i++) {
         if (songSelectBox.options[i].value == pattern.information.track) songSelectBox.selectedIndex = i;
       }
-      songSelected(true);
+      songSelected(true, localStorage.patternUnsaved != "false");
     }
   }
 };
@@ -543,6 +549,7 @@ const gotoMain = (isCalledByMain) => {
     if (song) song.stop();
     song = null;
     localStorage.removeItem("pattern");
+    localStorage.removeItem("patternUnsaved");
     setFileHandle(null);
     changeSettingsMode(-1);
     if (isSettingsOpened) toggleSettings();
@@ -1220,6 +1227,38 @@ const displayMessage = (type, message) => {
   errorCount++;
 };
 
+const refreshPatternCache = () => {
+  if (!isPatternStale) return;
+  isPatternStale = false;
+  timing = new Timing(pattern);
+  textTriggers = pattern.triggers.filter(({ value }) => value == 5);
+  endTriggerIndex = pattern.triggers.findIndex(({ value }) => value == 6);
+  passedTriggers = Infinity;
+};
+
+const trackDestroyedBullets = (end) => {
+  explodingBullets.clear();
+  const isRewound = end < passedTriggers;
+  if (isRewound) {
+    [prevDestroyedBullets, destroyedBullets] = [destroyedBullets, prevDestroyedBullets];
+    destroyedBullets.clear();
+    passedTriggers = 0;
+  }
+  const destroy = (i) => {
+    if (destroyedBullets.has(i)) return;
+    destroyedBullets.add(i);
+    if (!isRewound || !prevDestroyedBullets.has(i)) explodingBullets.add(i);
+  };
+  for (; passedTriggers < end; passedTriggers++) {
+    const { value, num, beat } = pattern.triggers[passedTriggers];
+    if (value == 0) destroy(num);
+    else if (value == 1) {
+      const bulletEnd = upperBound(pattern.bullets, beat);
+      for (let i = 0; i < bulletEnd; i++) destroy(i);
+    }
+  }
+};
+
 const cntRender = () => {
   if (!stopRenderFlag) window.requestAnimationFrame(cntRender);
   else return;
@@ -1245,9 +1284,6 @@ const cntRender = () => {
     pointingCntElement = mouseMode == 1 ? pointingTmlElement : { v1: "", v2: "", i: "" };
     [prevCreatedBullets, createdBullets] = [createdBullets, prevCreatedBullets];
     createdBullets.clear();
-    [prevDestroyedBullets, destroyedBullets] = [destroyedBullets, prevDestroyedBullets];
-    destroyedBullets.clear();
-    explodingBullets.clear();
 
     const tw = canvasW / 200;
     const th = canvasH / 200;
@@ -1257,7 +1293,7 @@ const cntRender = () => {
     // Calculate seeking position
     const isSongPlaying = song.playing();
     const seekMs = song.seek() * 1000;
-    timing = new Timing(pattern);
+    refreshPatternCache();
     const beats = Number(timing.beatAt(seekMs - (isSongPlaying ? offset + sync - visualSync : 0)).toPrecision(10));
 
     // Metronome
@@ -1293,41 +1329,14 @@ const cntRender = () => {
     // Track triggers from start to now
     let end = upperBound(pattern.triggers, beats);
     const nowSpeed = timing.speedAt(beats);
-    const renderTexts = [];
-    for (let i = 0; i < end; i++) {
-      if (pattern.triggers[i].value == 0) {
-        // Bullet Destroy
-        if (!destroyedBullets.has(pattern.triggers[i].num)) {
-          if (!prevDestroyedBullets.has(pattern.triggers[i].num)) {
-            explodingBullets.add(pattern.triggers[i].num);
-          }
-          destroyedBullets.add(pattern.triggers[i].num);
-        }
-      } else if (pattern.triggers[i].value == 1) {
-        // Bullet Destroy ALL
-        let bulletEnd = upperBound(pattern.bullets, pattern.triggers[i].beat);
-        for (let j = 0; j < bulletEnd; j++) {
-          if (!destroyedBullets.has(j)) {
-            if (!prevDestroyedBullets.has(j)) {
-              explodingBullets.add(j);
-            }
-            destroyedBullets.add(j);
-          }
-        }
-      } else if (pattern.triggers[i].value == 5) {
-        // Text
-        if (pattern.triggers[i].beat <= beats && beats <= pattern.triggers[i].beat + pattern.triggers[i].duration) {
-          renderTexts.push(pattern.triggers[i]);
-        }
-      } else if (pattern.triggers[i].value == 6) {
-        // End
-        song.stop();
-      }
-    }
+    trackDestroyedBullets(end);
+    if (endTriggerIndex != -1 && endTriggerIndex < end) song.stop();
 
     cntCtx.globalAlpha = globalAlpha;
 
-    for (let textObj of renderTexts) Draw.triggerText(textObj);
+    for (const trigger of textTriggers) {
+      if (trigger.beat <= beats && beats <= trigger.beat + trigger.duration) Draw.triggerText(trigger);
+    }
 
     // Note render
     let renderDuration = 5 / speed;
@@ -1597,7 +1606,13 @@ const songPlayPause = () => {
   }
 };
 
+const markUnsaved = () => {
+  preventUnload = true;
+  songName.innerText = pattern.information.track + "*";
+};
+
 const markSaved = (data) => {
+  localStorage.patternUnsaved = false;
   if (JSON.stringify(pattern) !== data) return;
   preventUnload = false;
   songName.innerText = pattern.information.track;
@@ -1635,6 +1650,7 @@ const save = async (isSaveAs = false) => {
   };
   const data = JSON.stringify(pattern);
   localStorage.pattern = data;
+  localStorage.patternUnsaved = preventUnload;
   if (!("showSaveFilePicker" in window)) {
     let a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
@@ -2132,6 +2148,7 @@ const timelineFollowMouse = (v1, v2, i) => {
         for (const { element, origin } of members) {
           element.beat = Number((origin.beat + delta).toPrecision(10));
         }
+        isPatternStale = true;
       }
       timelineFollowMouse(v1, v2, i);
       changeSettingsMode(v1, v2, i);
@@ -2449,6 +2466,7 @@ const changeRate = (dir = 1) => {
 };
 
 const test = (isAuto = shiftDown) => {
+  localStorage.patternUnsaved = preventUnload;
   preventUnload = false;
   let trackSettingsForm = settingsPropertiesTextbox;
   pattern.information.track = trackSettingsForm[0].value;
@@ -2475,8 +2493,12 @@ const changeSplit = (isTriggeredByKey) => {
 };
 
 const patternChanged = () => {
-  preventUnload = true;
-  songName.innerText = pattern.information.track + "*";
+  markUnsaved();
+  recordHistory();
+};
+
+const recordHistory = () => {
+  isPatternStale = true;
 
   // Clear all following history from the current midpoint.
   if (patternSeek != patternHistory.length - 1) {
@@ -2496,12 +2518,12 @@ const restorePattern = (seek) => {
   if (seek >= 0 && seek < patternHistory.length) {
     patternSeek = seek;
     pattern = structuredClone(patternHistory[seek]);
+    isPatternStale = true;
     ({ bpm, speed, offset } = pattern.information);
     settingsPropertiesTextbox[4].value = bpm;
     settingsPropertiesTextbox[5].value = speed;
     settingsPropertiesTextbox[6].value = offset;
-    preventUnload = true;
-    songName.innerText = pattern.information.track + "*";
+    markUnsaved();
   }
   selectedCntElement = { i: "", v1: "", v2: "" };
   selection.clear();
@@ -2943,7 +2965,7 @@ const tmlScrollHorizontal = (direction, splitBy = split) => {
 };
 
 const seekToBeat = (beats) => {
-  timing = new Timing(pattern);
+  refreshPatternCache();
   const seek = timing.msAt(beats);
   song.seek(seek / 1000);
 
@@ -3228,6 +3250,8 @@ const reflection = (...dirs) => {
   patternChanged();
 };
 
+for (const textbox of [settingsPropertiesTextbox[2], settingsPropertiesTextbox[3]])
+  textbox.addEventListener("input", markUnsaved); //2: author, 3: comment
 document.getElementById("timelineContainer").addEventListener("wheel", scrollEvent);
 window.addEventListener("wheel", globalScrollEvent);
 
