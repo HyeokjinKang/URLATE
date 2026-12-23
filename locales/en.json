@@ -226,6 +226,7 @@
   "socket_connection_unauthorized": "You have been logged out. Please log in again.",
   "socket_achievement_reward": "Reward",
   "socket_achievement_alias": "Title",
+  "socket_achievement_banner": "Banner",
   "toast_connected": "Connected",
   "toast_disconnected": "Disconnected",
   "toast_connection_error": "Connection error",
