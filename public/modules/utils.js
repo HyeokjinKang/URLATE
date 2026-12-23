@@ -42,7 +42,6 @@ export const hexadecimal = (color, percentage) => {
 
 const DEG_TO_RAD = Math.PI / 180;
 
-export const getTan = (deg) => Math.tan(deg * DEG_TO_RAD);
 export const getCos = (deg) => Math.cos(deg * DEG_TO_RAD);
 export const getSin = (deg) => Math.sin(deg * DEG_TO_RAD);
 

@@ -250,7 +250,7 @@ function handleCredentialResponse(authResult) {
       "Content-Type": "application/json",
     },
   })
-    .then(readJson)
+    .then((res) => res.json())
     .then((data) => {
       if (data.result == "success") {
         window.location.href = `${projectUrl}/game`;

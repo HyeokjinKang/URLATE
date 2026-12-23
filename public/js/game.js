@@ -679,6 +679,11 @@ const restoreSortSettings = () => {
   return false;
 };
 
+const showTrackRank = (n) => {
+  const best = trackRecords[n]?.findLast(({ rank }) => rank != "rankQ")?.rank ?? "rankQ";
+  document.getElementsByClassName("ranks")[n].className = `ranks ${best}`;
+};
+
 const tracksUpdate = () => {
   songs.forEach((s) => s.unload());
   songs.clear();
@@ -688,9 +693,9 @@ const tracksUpdate = () => {
     songList += `<div class="songSelectionContainer" data-action="songSelected" data-arg="${i}">
               <div class="songSelectionInfo">
                 <div class="songSelectionTitle">
-                  ${settings.general.detailLang == "original" ? tracks[i].originalName : tracks[i].name}
+                  ${escapeHtml(settings.general.detailLang == "original" ? tracks[i].originalName : tracks[i].name)}
                 </div>
-                <span class="songSelectionArtist">${tracks[i].producer}</span>
+                <span class="songSelectionArtist">${escapeHtml(tracks[i].producer)}</span>
               </div>
               <div class="songSelectionRank">
                 <span class="ranks rankQ"></span>
@@ -721,8 +726,6 @@ const tracksUpdate = () => {
           for (let j = 0; j < 3; j++) {
             if (results[j] != undefined) {
               const value = results[j];
-              const rankEl = document.getElementsByClassName("ranks")[i];
-              rankEl.className = `ranks rank${value.rank}`;
               trackRecords[i][value.difficulty - 1] = {
                 rank: `rank${value.rank}`,
                 record: value.record,
@@ -732,6 +735,7 @@ const tracksUpdate = () => {
             }
           }
         }
+        showTrackRank(i);
       });
       if (iniMode != -1) {
         loaded++;
@@ -852,22 +856,14 @@ const songSelected = (n, refreshed, seek) => {
     },
     songSelection != -1 ? 0 : 200,
   );
-  if (songSelection != -1) {
-    document.getElementsByClassName("ranks")[songSelection].className = "ranks";
-    if (trackRecords[songSelection][2].rank != "rankQ") {
-      document.getElementsByClassName("ranks")[songSelection].classList.add(trackRecords[songSelection][2].rank);
-    } else if (trackRecords[songSelection][1].rank != "rankQ") {
-      document.getElementsByClassName("ranks")[songSelection].classList.add(trackRecords[songSelection][1].rank);
-    } else {
-      document.getElementsByClassName("ranks")[songSelection].classList.add(trackRecords[songSelection][0].rank);
-    }
-  }
+  if (songSelection != -1) showTrackRank(songSelection);
   fetch(`${api}/trackInfo/${tracks[n].fileName}`, {
     method: "GET",
     credentials: "include",
   })
     .then((res) => res.json())
     .then((data) => {
+      if (songSelection != n) return;
       data = data.info[0];
       difficulties = JSON.parse(tracks[n].difficulty);
       bulletDensities = JSON.parse(data.bullet_density);
@@ -875,6 +871,9 @@ const songSelected = (n, refreshed, seek) => {
       speeds = JSON.parse(data.speed);
       bpm = data.bpm;
       updateDetails(n);
+    })
+    .catch((error) => {
+      console.error(`Failed to load track info.\n${error}`);
     });
   songSelection = n;
   updateRanks();
@@ -896,13 +895,17 @@ const rateChanged = (e) => {
   saveMods();
 };
 
+let ranksRequest = 0;
+
 const updateRanks = () => {
+  const request = ++ranksRequest;
   fetch(`${api}/records/${tracks[songSelection].fileName}/${difficultySelection + 1}/record/DESC/${username}`, {
     method: "GET",
     credentials: "include",
   })
     .then((res) => res.json())
     .then((data) => {
+      if (request != ranksRequest) return;
       if (data.rank != 0) {
         document.getElementById("selectRank").textContent = `#${data.rank}`;
       } else {
@@ -928,6 +931,11 @@ const updateRanks = () => {
       }
       loadingHide();
       document.getElementById("selectRankScoreContainer").innerHTML = innerContent;
+    })
+    .catch((error) => {
+      if (request != ranksRequest) return;
+      loadingHide();
+      console.error(`Failed to load ranks.\n${error}`);
     });
 };
 
@@ -1080,7 +1088,7 @@ const fadeOutContainer = (id) => {
 };
 
 const displayClose = () => {
-  if (!loading) {
+  if (!loading && display > 0) {
     if (display == 1) {
       //PLAY
       clearTimeout(songPlayTimeout);
@@ -1193,8 +1201,7 @@ const displayClose = () => {
       profileNameContainer.classList.remove("showBackground");
       fadeOutContainer("profileContainer");
     }
-    if (display == 15) display = 0;
-    else display = 3;
+    display = display == 16 ? 3 : 0;
   }
 };
 
@@ -2348,7 +2355,6 @@ window.onpopstate = () => {
 
 // Delegated click handlers, keyed by each element's data-action attribute.
 
-// Actions invoked without an argument.
 const clickActions = {
   changeProfile: (arg) => changeProfile(arg),
   bannerToggle: (arg) => bannerToggle(Number(arg)),

@@ -31,6 +31,7 @@ export default class Updater {
    * @param {object} note - note data
    * @param {number} currentBeat - the current beat
    * @param {number} speed - the current speed multiplier
+   * @param {object} [out] - object to write the result to
    * @returns {{progress: number, tailProgress: number, endProgress: number}}
    */
   static noteProgress(note, currentBeat, speed, out) {

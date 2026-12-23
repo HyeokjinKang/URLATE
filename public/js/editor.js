@@ -182,8 +182,8 @@ const settingApply = () => {
     src: [holdTickSoundSrc(settings.sound.hitSound)],
     volume: settings.sound.volume.hitSound,
   });
-  volumeMaster.value = settings.sound.volume.master * 100;
-  volumeMasterValue.textContent = settings.sound.volume.master * 100 + "%";
+  volumeMaster.value = Math.round(settings.sound.volume.master * 100);
+  volumeMasterValue.textContent = `${volumeMaster.value}%`;
   volumeMaster.style.setProperty("--fill", `${volumeMaster.value}%`);
   denySync = settings.editor.denySync ?? false;
   sync = denySync ? 0 : settings.sound.offset;
@@ -455,7 +455,6 @@ const changeNote = () => {
   for (const element of batchTargets()) {
     element.value = value;
     element.direction = 1;
-    element.time = parseInt((60 / bpm) * 4 * 1000);
   }
   patternChanged();
   selectedCntElement.v2 = value;
@@ -502,7 +501,7 @@ const initialize = (isFirstCalled) => {
   isTmlUpdateNeeded = true;
 
   if (isFirstCalled) {
-    fetch(`${cdn}/skins/${settings.game.skin}.json`)
+    fetch(`${cdn}/skins/${settings.editor.denySkin ? "Default" : settings.game.skin}.json`)
       .then((res) => res.json())
       .then((data) => {
         skin = data;
@@ -539,11 +538,10 @@ const initialize = (isFirstCalled) => {
 };
 
 const gotoMain = (isCalledByMain) => {
-  if (isCalledByMain || !preventUnload || confirm("Are you sure you want to leave? There are unsaved changes.")) {
+  if (isCalledByMain || !preventUnload || confirm(editori18n.leave)) {
     stopRenderFlag = true;
     if (song) song.stop();
     song = null;
-    localStorage.temp = JSON.stringify(pattern);
     localStorage.removeItem("pattern");
     setFileHandle(null);
     changeSettingsMode(-1);
@@ -571,6 +569,7 @@ const gotoMain = (isCalledByMain) => {
       triggers: [],
     };
     patternHistory = [];
+    preventUnload = false;
   }
 };
 
@@ -1805,8 +1804,10 @@ const settingsInput = (v, e) => {
         setProperty("speed", Number(e.value));
         return;
       }
+      if (e.value != "-") {
+        refreshField(e, v);
+      }
       break;
-    case "Time":
     case "Duration":
       if (isNaN(Number(e.value))) {
         iziToast.error({
@@ -1822,6 +1823,7 @@ const settingsInput = (v, e) => {
         setProperty(v.toLowerCase(), Number(e.value), true);
         return;
       }
+      refreshField(e, v);
       break;
     default:
       alert(`settingsInput:Error, ${v} is not defined.`);
@@ -1864,10 +1866,10 @@ const triggersInput = (v, e) => {
           title: editori18n.inputError,
           message: editori18n.notNumber,
         });
-      } else if (Number(e.value) > pattern.bullets.length || Number(e.value) < 0) {
+      } else if (Number(e.value) > Math.max(pattern.bullets.length - 1, 0) || Number(e.value) < 0) {
         iziToast.error({
           title: editori18n.inputError,
-          message: formatText(editori18n.bulletRange, { max: pattern.bullets.length }),
+          message: formatText(editori18n.bulletRange, { max: Math.max(pattern.bullets.length - 1, 0) }),
         });
       } else {
         setProperty(v, Number(e.value));
@@ -2117,7 +2119,7 @@ const timelineFollowMouse = (v1, v2, i) => {
       }
       if (!dragGroup) startDrag(v1, i);
       if (mouseMode == 1 && mouseX > tmlCanvasW / 10 && mouseX < tmlEndX()) {
-        const beats = timing.beatAt(song.seek() * 1000 - (offset + sync));
+        const beats = timing.beatAt(song.seek() * 1000);
         const tmlStartX = tmlCanvasW / 10;
         const beatToPx = (tmlEndX() - tmlStartX) / tmlSpan();
         let calculatedBeat = beats + (mouseX - tmlStartX) / beatToPx - zoom;
@@ -2162,6 +2164,23 @@ const copySeek = () => {
   }
 };
 
+const newTrigger = (beat) => ({
+  beat,
+  value: -1,
+  num: 0,
+  bpm,
+  opacity: 1,
+  speed,
+  align: "center",
+  valign: "middle",
+  weight: 400,
+  size: "3vh",
+  duration: 4,
+  x: 0,
+  y: 0,
+  text: "",
+});
+
 const timelineAddElement = () => {
   let startY = tmlCanvasH / 6;
   const beats = timing.beatAt(song.seek() * 1000);
@@ -2195,23 +2214,7 @@ const timelineAddElement = () => {
       };
       addElement(1, newElement);
     } else {
-      let newElement = {
-        beat: calculatedBeat,
-        value: -1,
-        num: 0,
-        bpm: bpm,
-        opacity: 1,
-        speed: speed,
-        align: "center",
-        valign: "middle",
-        weight: 400,
-        size: "3vh",
-        duration: 4,
-        x: 0,
-        y: 0,
-        text: "",
-      };
-      addElement(2, newElement);
+      addElement(2, newTrigger(calculatedBeat));
     }
     changeSettingsMode(selectedCntElement.v1, selectedCntElement.v2, selectedCntElement.i);
     selection.clear();
@@ -2267,23 +2270,7 @@ const compClicked = () => {
       changeSettingsMode(selectedCntElement.v1, selectedCntElement.v2, selectedCntElement.i);
       if (!isSettingsOpened) toggleSettings();
     } else {
-      let newElement = {
-        beat: beats,
-        value: -1,
-        num: 0,
-        bpm: bpm,
-        opacity: 1,
-        speed: speed,
-        align: "center",
-        valign: "middle",
-        weight: 400,
-        size: "1vh",
-        duration: 4,
-        x: 0,
-        y: 0,
-        text: "",
-      };
-      addElement(2, newElement);
+      addElement(2, newTrigger(beats));
       changeSettingsMode(selectedCntElement.v1, selectedCntElement.v2, selectedCntElement.i);
       if (!isSettingsOpened) toggleSettings();
     }
@@ -2505,10 +2492,16 @@ const patternChanged = () => {
   isTmlUpdateNeeded = true;
 };
 
-const patternUndo = () => {
-  if (patternSeek >= 1) {
-    patternSeek--;
-    pattern = structuredClone(patternHistory[patternSeek]);
+const restorePattern = (seek) => {
+  if (seek >= 0 && seek < patternHistory.length) {
+    patternSeek = seek;
+    pattern = structuredClone(patternHistory[seek]);
+    ({ bpm, speed, offset } = pattern.information);
+    settingsPropertiesTextbox[4].value = bpm;
+    settingsPropertiesTextbox[5].value = speed;
+    settingsPropertiesTextbox[6].value = offset;
+    preventUnload = true;
+    songName.innerText = pattern.information.track + "*";
   }
   selectedCntElement = { i: "", v1: "", v2: "" };
   selection.clear();
@@ -2516,16 +2509,9 @@ const patternUndo = () => {
   isTmlUpdateNeeded = true;
 };
 
-const patternRedo = () => {
-  if (patternSeek < patternHistory.length - 1) {
-    patternSeek++;
-    pattern = structuredClone(patternHistory[patternSeek]);
-  }
-  selectedCntElement = { i: "", v1: "", v2: "" };
-  selection.clear();
-  if (isSettingsOpened) toggleSettings();
-  isTmlUpdateNeeded = true;
-};
+const patternUndo = () => restorePattern(patternSeek - 1);
+
+const patternRedo = () => restorePattern(patternSeek + 1);
 
 const currentBeat = () => Number(timing.beatAt(song.seek() * 1000).toPrecision(10));
 
@@ -3051,6 +3037,34 @@ const isTypingTarget = (target) =>
     'textarea, select, [contenteditable="true"], input:not([type="button"]):not([type="checkbox"]):not([type="range"])',
   );
 
+let volumeSaveTimeout;
+
+const saveVolume = () => {
+  clearTimeout(volumeSaveTimeout);
+  volumeSaveTimeout = setTimeout(() => {
+    fetch(`${api}/settings`, {
+      method: "PUT",
+      credentials: "include",
+      body: JSON.stringify({
+        settings: settings,
+      }),
+      headers: {
+        "Content-Type": "application/json",
+      },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.result != "success") {
+          alert(`Error occurred.\n${data.error}`);
+        }
+      })
+      .catch((error) => {
+        alert(`Error occurred.\n${error}`);
+        console.error(`Error occurred.\n${error}`);
+      });
+  }, 1000);
+};
+
 const settingChanged = (e, v) => {
   if (v == "volumeMaster") {
     settings.sound.volume.master = e.value / 100;
@@ -3061,6 +3075,7 @@ const settingChanged = (e, v) => {
       overlayClose("volume");
     }, 1500);
     Howler.volume(settings.sound.volume.master);
+    saveVolume();
   }
 };
 
@@ -3094,7 +3109,6 @@ window.addEventListener("pointerup", () => {
 });
 
 let scrollTimer = 0;
-let volumeSaveTimeout;
 
 const globalScrollEvent = (e) => {
   if (scrollTimer == 0) {
@@ -3131,29 +3145,7 @@ const globalScrollEvent = (e) => {
       setTimeout(() => {
         overlayClose("volume");
       }, 1500);
-      clearTimeout(volumeSaveTimeout);
-      volumeSaveTimeout = setTimeout(() => {
-        fetch(`${api}/settings`, {
-          method: "PUT",
-          credentials: "include",
-          body: JSON.stringify({
-            settings: settings,
-          }),
-          headers: {
-            "Content-Type": "application/json",
-          },
-        })
-          .then((res) => res.json())
-          .then((data) => {
-            if (data.result != "success") {
-              alert(`Error occurred.\n${data.error}`);
-            }
-          })
-          .catch((error) => {
-            alert(`Error occurred.\n${error}`);
-            console.error(`Error occurred.\n${error}`);
-          });
-      }, 1000);
+      saveVolume();
     }
   }
 };

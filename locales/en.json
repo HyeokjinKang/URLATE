@@ -235,6 +235,7 @@
   "toast_retrying": "Retrying",
   "toast_saved": "Saved",
   "toast_not_saved": "Not saved",
+  "editor_leave": "Leave the editor? Your unsaved changes will be lost.",
   "editor_toast_open_failed": "Open failed",
   "editor_toast_save": "Save",
   "editor_toast_saved_to": "Saved to {name}",
