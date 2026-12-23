@@ -1,4 +1,5 @@
 /* global Howler, Howl, iziToast, url, api, cdn, syncAlert, timeAlert, copiedText, editori18n */
+import { renderVolume, createVolumeControl } from "../modules/settings.js";
 let upperBound, lowerBound, escapeHtml, hitSoundSrc, holdTickSoundSrc;
 let Factory, Updater, Renderer, getCos, getSin, calcAngleDegrees;
 let parsePattern, Timing, PATTERN_VERSION, GRADUAL_TRIGGERS;
@@ -37,7 +38,6 @@ const noteSettingsContainer = document.getElementById("noteSettingsContainer");
 const bulletSettingsContainer = document.getElementById("bulletSettingsContainer");
 const triggerSelectBox = document.getElementById("triggerSelectBox");
 const triggerInitBox = document.getElementById("triggerInitBox");
-const volumeOverlay = document.getElementById("volumeOverlay");
 const canvasBackground = document.getElementById("canvasBackground");
 const controlBtn = document.getElementById("controlBtn");
 const sidebarBtn = document.getElementById("sidebarBtn");
@@ -80,7 +80,6 @@ let timelineYLoc = 0,
   timelineElementNum = 0;
 let selectedValue = 0; //same with spec value
 let isSettingsOpened = false;
-let overlayTime = 0;
 let mouseDown = false,
   ctrlDown = false,
   shiftDown = false;
@@ -186,9 +185,7 @@ const settingApply = () => {
     src: [holdTickSoundSrc(settings.sound.hitSound)],
     volume: settings.sound.volume.hitSound,
   });
-  volumeMaster.value = Math.round(settings.sound.volume.master * 100);
-  volumeMasterValue.textContent = `${volumeMaster.value}%`;
-  volumeMaster.style.setProperty("--fill", `${volumeMaster.value}%`);
+  renderVolume(volumeMaster, volumeMasterValue, settings.sound.volume.master);
   denySync = settings.editor.denySync ?? false;
   sync = denySync ? 0 : settings.sound.offset;
   visualSync = denySync ? 0 : (settings.display.offset ?? 0);
@@ -3059,76 +3056,20 @@ const isTypingTarget = (target) =>
     'textarea, select, [contenteditable="true"], input:not([type="button"]):not([type="checkbox"]):not([type="range"])',
   );
 
-let volumeSaveTimeout;
-
-const saveVolume = () => {
-  clearTimeout(volumeSaveTimeout);
-  volumeSaveTimeout = setTimeout(() => {
-    fetch(`${api}/settings`, {
-      method: "PUT",
-      credentials: "include",
-      body: JSON.stringify({
-        settings: settings,
-      }),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.result != "success") {
-          alert(`Error occurred.\n${data.error}`);
-        }
-      })
-      .catch((error) => {
-        alert(`Error occurred.\n${error}`);
-        console.error(`Error occurred.\n${error}`);
-      });
-  }, 1000);
-};
+const volumeControl = createVolumeControl({
+  getSettings: () => settings,
+  render: () => {
+    renderVolume(volumeMaster, volumeMasterValue, settings.sound.volume.master);
+    Howler.volume(settings.sound.volume.master);
+  },
+});
 
 const settingChanged = (e, v) => {
   if (v == "volumeMaster") {
-    settings.sound.volume.master = e.value / 100;
-    volumeMasterValue.textContent = e.value + "%";
-    volumeMaster.style.setProperty("--fill", `${volumeMaster.value}%`);
-    overlayTime = new Date().getTime();
-    setTimeout(() => {
-      overlayClose("volume");
-    }, 1500);
-    Howler.volume(settings.sound.volume.master);
-    saveVolume();
+    volumeControl.set(e.value / 100);
+    volumeControl.save();
   }
 };
-
-let volumeOverlayHeld = false;
-
-const overlayClose = (s) => {
-  if (s == "volume") {
-    if (volumeOverlayHeld || volumeOverlay.matches(":hover")) return;
-    if (overlayTime + 1400 <= new Date().getTime()) {
-      volumeOverlay.classList.remove("overlayOpen");
-    }
-  }
-};
-
-const volumeOverlayRelease = () => {
-  if (!volumeOverlay.classList.contains("overlayOpen")) return;
-  overlayTime = new Date().getTime();
-  setTimeout(() => {
-    overlayClose("volume");
-  }, 1500);
-};
-
-volumeOverlay.addEventListener("pointerdown", () => {
-  volumeOverlayHeld = true;
-});
-volumeOverlay.addEventListener("mouseleave", volumeOverlayRelease);
-window.addEventListener("pointerup", () => {
-  if (!volumeOverlayHeld) return;
-  volumeOverlayHeld = false;
-  volumeOverlayRelease();
-});
 
 let scrollTimer = 0;
 
@@ -3143,31 +3084,7 @@ const globalScrollEvent = (e) => {
     else delta = Math.max(-1, Math.min(1, e.deltaX));
     if (!settings.input.wheelReverse) delta *= -1;
     if (shiftDown && mouseMode != 1) {
-      if (delta == 1) {
-        //UP
-        if (settings.sound.volume.master <= 0.95) {
-          settings.sound.volume.master = Math.round((settings.sound.volume.master + 0.05) * 100) / 100;
-        } else {
-          settings.sound.volume.master = 1;
-        }
-      } else {
-        //DOWN
-        if (settings.sound.volume.master >= 0.05) {
-          settings.sound.volume.master = Math.round((settings.sound.volume.master - 0.05) * 100) / 100;
-        } else {
-          settings.sound.volume.master = 0;
-        }
-      }
-      volumeMaster.value = Math.round(settings.sound.volume.master * 100);
-      volumeMasterValue.textContent = `${Math.round(settings.sound.volume.master * 100)}%`;
-      volumeMaster.style.setProperty("--fill", `${volumeMaster.value}%`);
-      Howler.volume(settings.sound.volume.master);
-      volumeOverlay.classList.add("overlayOpen");
-      overlayTime = new Date().getTime();
-      setTimeout(() => {
-        overlayClose("volume");
-      }, 1500);
-      saveVolume();
+      volumeControl.step(delta == 1);
     }
   }
 };

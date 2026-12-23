@@ -36,7 +36,6 @@ const checkMedal = document.getElementById("checkMedal");
 const offsetCanvas = document.getElementById("offsetCanvas");
 const offsetSpeedText = document.getElementById("offsetSpeedText");
 const visualSyncSpeedText = document.getElementById("visualSyncSpeedText");
-const volumeOverlay = document.getElementById("volumeOverlay");
 const profileContentsContainer = document.getElementsByClassName("profileContentsContainer")[0];
 const profileImageContainer = document.getElementById("profileImageContainer");
 const profileDescription = document.getElementById("profileDescription");
@@ -45,6 +44,7 @@ const profileNameContainer = document.getElementById("profileNameContainer");
 const slowRate = 110 / 174;
 const fastRate = 174 / 110;
 
+import { saveSettings, createVolumeControl } from "../modules/settings.js";
 import { escapeHtml, safeUrl, HIT_SOUNDS, hitSoundSrc, holdTickSoundSrc } from "../modules/utils.js";
 
 let settings = [];
@@ -86,7 +86,6 @@ let autoPlay = false;
 let intro1skipped = 0;
 let intro2skipped = 0;
 
-let overlayTime = 0;
 let shiftDown = false;
 
 let offsetRate = 1;
@@ -194,11 +193,7 @@ const settingApply = () => {
   skinSelector.value = settings.game.skin;
   document.getElementById("wheelSelector").value = settings.input.wheelReverse;
   document.getElementById("inputSelector").value = settings.input.keys;
-  for (let i = 0; i <= 1; i++) {
-    document.getElementsByClassName("volumeMaster")[i].value = settings.sound.volume.master * 100;
-    document.getElementsByClassName("volumeMasterValue")[i].value =
-      Math.round(settings.sound.volume.master * 100) + "%";
-  }
+  renderMasterVolume();
   document.getElementById("volumeSong").value = settings.sound.volume.music * 100;
   document.getElementById("volumeHit").value = settings.sound.volume.hitSound * 100;
   document.getElementById("volumeEft").value = settings.sound.volume.effect * 100;
@@ -1103,28 +1098,10 @@ const displayClose = () => {
       loadingShow();
       settings.sound.offset = offset;
       settings.display.offset = visualSyncOffset;
-      fetch(`${api}/settings`, {
-        method: "PUT",
-        credentials: "include",
-        body: JSON.stringify({
-          settings: settings,
-        }),
-        headers: {
-          "Content-Type": "application/json",
-        },
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.result != "success") {
-            alert(`Error occurred.\n${data.error}`);
-          }
-          loadingHide();
-        })
-        .catch((error) => {
-          alert(`Error occurred.\n${error}`);
-          console.error(`Error occurred.\n${error}`);
-          location.reload();
-        });
+      saveSettings(settings).then((isReached) => {
+        if (isReached) loadingHide();
+        else location.reload();
+      });
       fadeOutContainer("optionContainer");
     } else if (display == 3) {
       //ADVANCED
@@ -1567,17 +1544,7 @@ const settingChanged = (e, v) => {
   } else if (v == "vsync") {
     settings.display.vsync = e.checked;
   } else if (v == "volumeMaster") {
-    settings.sound.volume.master = e.value / 100;
-    for (let i = 0; i <= 1; i++) {
-      document.getElementsByClassName("volumeMasterValue")[i].value = Math.round(e.value) + "%";
-    }
-    overlayTime = Date.now();
-    setTimeout(() => {
-      overlayClose("volume");
-    }, 1500);
-    Howler.volume(settings.sound.volume.master * settings.sound.volume.music);
-    intro1video.volume = settings.sound.volume.master * settings.sound.volume.music;
-    intro2video.volume = settings.sound.volume.master * settings.sound.volume.music;
+    volumeControl.set(e.value / 100);
   } else if (v == "volumeSong") {
     settings.sound.volume.music = e.value / 100;
     volumeSongValue.value = Math.round(e.value) + "%";
@@ -2017,33 +1984,25 @@ const visualSyncReset = () => {
   document.getElementById("syncButton").textContent = "0ms";
 };
 
-let volumeOverlayHeld = false;
-
-const overlayClose = (s) => {
-  if (s == "volume") {
-    if (volumeOverlayHeld || volumeOverlay.matches(":hover, :focus-within")) return;
-    if (overlayTime + 1400 <= Date.now()) {
-      volumeOverlay.classList.remove("overlayOpen");
-    }
+const renderMasterVolume = () => {
+  const percent = Math.round(settings.sound.volume.master * 100);
+  for (let i = 0; i <= 1; i++) {
+    document.getElementsByClassName("volumeMaster")[i].value = percent;
+    document.getElementsByClassName("volumeMasterValue")[i].value = `${percent}%`;
   }
 };
 
-const volumeOverlayRelease = () => {
-  if (!volumeOverlay.classList.contains("overlayOpen")) return;
-  overlayTime = Date.now();
-  setTimeout(() => {
-    overlayClose("volume");
-  }, 1500);
-};
-
-volumeOverlay.addEventListener("pointerdown", () => {
-  volumeOverlayHeld = true;
-});
-volumeOverlay.addEventListener("mouseleave", volumeOverlayRelease);
-window.addEventListener("pointerup", () => {
-  if (!volumeOverlayHeld) return;
-  volumeOverlayHeld = false;
-  volumeOverlayRelease();
+const volumeControl = createVolumeControl({
+  getSettings: () => settings,
+  render: () => {
+    renderMasterVolume();
+    sliderFillAll();
+    Howler.volume(settings.sound.volume.master * settings.sound.volume.music);
+    intro1video.volume = settings.sound.volume.master * settings.sound.volume.music;
+    intro2video.volume = settings.sound.volume.master * settings.sound.volume.music;
+  },
+  keepOpen: ":hover, :focus-within",
+  onSaveFailed: () => location.reload(),
 });
 
 const rankToggle = () => {
@@ -2216,7 +2175,6 @@ const picLoaded = async (e, type) => {
 };
 
 let scrollTimer = 0;
-let volumeSaveTimeout;
 
 const scrollEvent = (e) => {
   if (scrollTimer == 0) {
@@ -2229,59 +2187,7 @@ const scrollEvent = (e) => {
     else delta = Math.max(-1, Math.min(1, e.deltaX));
     if (!settings.input.wheelReverse) delta *= -1;
     if (shiftDown) {
-      if (delta == 1) {
-        //UP
-        if (settings.sound.volume.master <= 0.95) {
-          settings.sound.volume.master = Math.round((settings.sound.volume.master + 0.05) * 100) / 100;
-        } else {
-          settings.sound.volume.master = 1;
-        }
-      } else {
-        //DOWN
-        if (settings.sound.volume.master >= 0.05) {
-          settings.sound.volume.master = Math.round((settings.sound.volume.master - 0.05) * 100) / 100;
-        } else {
-          settings.sound.volume.master = 0;
-        }
-      }
-      for (let i = 0; i <= 1; i++) {
-        document.getElementsByClassName("volumeMaster")[i].value = Math.round(settings.sound.volume.master * 100);
-        document.getElementsByClassName("volumeMasterValue")[i].value =
-          `${Math.round(settings.sound.volume.master * 100)}%`;
-      }
-      Howler.volume(settings.sound.volume.master * settings.sound.volume.music);
-      intro1video.volume = settings.sound.volume.master * settings.sound.volume.music;
-      intro2video.volume = settings.sound.volume.master * settings.sound.volume.music;
-      sliderFillAll();
-      volumeOverlay.classList.add("overlayOpen");
-      overlayTime = Date.now();
-      setTimeout(() => {
-        overlayClose("volume");
-      }, 1500);
-      clearTimeout(volumeSaveTimeout);
-      volumeSaveTimeout = setTimeout(() => {
-        fetch(`${api}/settings`, {
-          method: "PUT",
-          credentials: "include",
-          body: JSON.stringify({
-            settings: settings,
-          }),
-          headers: {
-            "Content-Type": "application/json",
-          },
-        })
-          .then((res) => res.json())
-          .then((data) => {
-            if (data.result != "success") {
-              alert(`Error occurred.\n${data.error}`);
-            }
-          })
-          .catch((error) => {
-            alert(`Error occurred.\n${error}`);
-            console.error(`Error occurred.\n${error}`);
-            location.reload();
-          });
-      }, 1000);
+      volumeControl.step(delta == 1);
     }
   }
 };
