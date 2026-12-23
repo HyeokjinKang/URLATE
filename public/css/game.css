@@ -322,6 +322,7 @@ p {
 
 #selectContainer {
   background: #000 !important;
+  color: white;
   position: fixed;
   top: 0;
   left: 0;
@@ -493,11 +494,6 @@ p {
   border-top: 2px solid rgb(39, 39, 39);
   width: 4vw;
   margin: 10px;
-}
-
-.infoTitle {
-  font-size: 3vh;
-  font-weight: 700;
 }
 
 .infoSubtitle {
@@ -1153,10 +1149,6 @@ input.optionValue:focus {
 
 #judgeMiss + .optionChipFace {
   --judge: #f96c5a;
-}
-
-#selectContainer {
-  color: white;
 }
 
 #selectBackground {
@@ -2600,6 +2592,10 @@ input[type="number"] {
 }
 
 .bannerHover {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
   opacity: 0;
   width: 100%;
@@ -2656,13 +2652,6 @@ input[type="number"] {
 
 .bannerImage.clickable:hover > .bannerHover > .bannerIcon {
   opacity: 1;
-}
-
-.bannerHover {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
 }
 
 .bannerIcon {
