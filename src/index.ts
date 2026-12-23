@@ -162,15 +162,15 @@ app.get("/", authPageLimiter, (req, res) => {
   });
 });
 
-app.get("/en", function (req, res) {
-  res.cookie("lang", "en");
-  res.redirect("/");
-});
+const LANG_COOKIE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 
-app.get("/ko", function (req, res) {
-  res.cookie("lang", "ko");
+const setLang = (lang: string) => (req: Request, res: Response) => {
+  res.cookie("lang", lang, { maxAge: LANG_COOKIE_MAX_AGE_MS, sameSite: "lax" });
   res.redirect("/");
-});
+};
+
+app.get("/en", setLang("en"));
+app.get("/ko", setLang("ko"));
 
 app.get("/join", authPageLimiter, (req, res) => {
   res.render("join", {
