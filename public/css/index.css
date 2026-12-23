@@ -321,12 +321,6 @@
   margin-top: var(--space-md);
 }
 
-.stage__no {
-  margin: 0 0 var(--space-2xs);
-  color: var(--color-accent);
-  font-variant-numeric: tabular-nums;
-}
-
 .stage__title {
   margin: 0 0 var(--space-sm);
   font-family: var(--font-display);
