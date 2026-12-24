@@ -1451,7 +1451,7 @@ const cntRender = () => {
     Draw.songInfoUI({
       speed: Number(nowSpeed.toFixed(2)),
       bpm: Number(bpm.toFixed(2)),
-      offset: canvasW / 50,
+      offset: canvasW / 80,
       y: canvasH / 34,
       animate: song.playing(),
     });
