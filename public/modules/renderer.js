@@ -1608,32 +1608,28 @@ export default class Renderer {
   }
 
   /**
-   * Draw a bold value with its unit.
-   * @param {object} item - { x, y, value, unit, change, alignRight?, unitFirst? } (x is the right edge with alignRight)
+   * Draw a unit with its bold value and change arrow outside of it.
+   * @param {object} item - { x, y, value, unit, change, side } (x is the inner edge, side is -1: left, 1: right)
    */
-  #systemInfoItem({ x, y, value, unit, change, alignRight = false, unitFirst = false }) {
+  #systemInfoItem({ x, y, value, unit, change, side }) {
     const { ctx } = this;
     const size = this.CONFIG.SYSTEM_INFO.SIZE;
     const textY = y + size * 0.04;
     const gap = size * 0.32;
     const { highlight } = change;
 
-    ctx.font = this.FONT.systemInfoUnit;
-    const unitWidth = ctx.measureText(unit).width;
-    ctx.font = this.FONT.systemInfoValue;
-    const valueWidth = ctx.measureText(value).width;
-    const left = alignRight ? x - valueWidth - gap - unitWidth : x;
-    const valueX = unitFirst ? left + unitWidth + gap : left;
-    const unitX = unitFirst ? left : left + valueWidth + gap;
-
-    ctx.globalAlpha = 0.75 + 0.25 * highlight;
-    ctx.fillText(value, valueX, textY);
+    ctx.textAlign = side < 0 ? "right" : "left";
     ctx.font = this.FONT.systemInfoUnit;
     ctx.globalAlpha = 0.5 + 0.3 * highlight;
-    ctx.fillText(unit, unitX, textY);
+    ctx.fillText(unit, x, textY);
+    const valueX = x + side * (ctx.measureText(unit).width + gap);
+
+    ctx.font = this.FONT.systemInfoValue;
+    ctx.globalAlpha = 0.75 + 0.25 * highlight;
+    ctx.fillText(value, valueX, textY);
 
     const arrowSize = size * 0.24;
-    this.#changeArrow(alignRight ? x + gap + arrowSize : x - gap - arrowSize, y, arrowSize, change);
+    this.#changeArrow(valueX + side * (ctx.measureText(value).width + gap + arrowSize), y, arrowSize, change);
   }
 
   /**
@@ -1645,7 +1641,6 @@ export default class Renderer {
 
     ctx.save();
     ctx.fillStyle = "#fff";
-    ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     this.#systemInfoItem({
       x: canvasW / 2 - offset,
@@ -1653,8 +1648,7 @@ export default class Renderer {
       value: this.#speedText(speed),
       unit: "speed",
       change: this.#systemInfoChange("speed", speed, animate),
-      alignRight: true,
-      unitFirst: true,
+      side: -1,
     });
     this.#systemInfoItem({
       x: canvasW / 2 + offset,
@@ -1662,6 +1656,7 @@ export default class Renderer {
       value: String(bpm),
       unit: "bpm",
       change: this.#systemInfoChange("bpm", bpm, animate),
+      side: 1,
     });
     ctx.restore();
   }
