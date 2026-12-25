@@ -677,13 +677,8 @@ const restoreSortSettings = () => {
 };
 
 const showTrackRank = (n) => {
-  const best = trackRecords[n]?.findLast(({ rank }) => rank != "rankQ")?.rank ?? "rankQ";
-  document.getElementsByClassName("ranks")[n].className = `ranks ${best}`;
-};
-
-const showSelectedRank = () => {
-  const rank = trackRecords[songSelection]?.[difficultySelection].rank ?? "rankQ";
-  document.getElementsByClassName("ranks")[songSelection].className = `ranks ${rank}`;
+  const rank = trackRecords[n]?.[difficultySelection].rank ?? "rankQ";
+  document.getElementsByClassName("ranks")[n].className = `ranks ${rank}`;
 };
 
 const renderTracks = () => {
@@ -771,7 +766,6 @@ const sortSelected = (n, isInitializing) => {
   renderTracks();
   if (!selectedTrack) return;
   songSelection = tracks.indexOf(selectedTrack);
-  showSelectedRank();
   const selectedElement = document.getElementsByClassName("songSelectionContainer")[songSelection];
   selectedElement.classList.add("songSelected");
   selectedElement.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -855,7 +849,6 @@ const songSelected = (n) => {
     },
     songSelection != -1 ? 0 : 200,
   );
-  if (songSelection != -1) showTrackRank(songSelection);
   const track = tracks[n];
   fetch(`${api}/trackInfo/${track.fileName}`, {
     method: "GET",
@@ -1676,7 +1669,6 @@ const updateDetails = (n) => {
   document.getElementById("selectScoreValue").textContent = numberWithCommas(
     `${trackRecords[n][difficultySelection].record}`.padStart(9, "0"),
   );
-  showSelectedRank();
   let recordMedal = trackRecords[n][difficultySelection].medal;
   goldMedal.style.opacity = "0.1";
   silverMedal.style.opacity = "0.1";
@@ -1700,6 +1692,7 @@ const difficultySelected = (n, isInitializing) => {
   saveSelectPreferences();
   document.getElementsByClassName("difficultySelected")[0].classList.remove("difficultySelected");
   document.getElementsByClassName("difficulty")[n].classList.add("difficultySelected");
+  tracks.forEach((_, i) => showTrackRank(i));
   updateDetails(songSelection);
   updateRanks();
   if (localStorage.sort == "2" && !isInitializing) {
