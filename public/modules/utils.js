@@ -49,6 +49,10 @@ export const calcAngleDegrees = (x, y) => {
   return (Math.atan2(y, x) * 180) / Math.PI;
 };
 
+const OFFSCREEN_LIMIT = 120; // the screen edges are at -100 and 100
+
+export const isOffscreen = (x, y) => Math.abs(x) > OFFSCREEN_LIMIT || Math.abs(y) > OFFSCREEN_LIMIT;
+
 export const lowerBound = (array, value) => {
   if (value < 0) value = 0;
   let low = 0;
