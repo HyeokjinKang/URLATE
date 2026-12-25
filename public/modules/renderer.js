@@ -14,6 +14,7 @@ import {
   easeOutExpo,
   easeOutSine,
   numberWithCommas,
+  isOffscreen,
 } from "./utils.js";
 
 /** Takes the data and renders it into the canvas context. */
@@ -1114,6 +1115,7 @@ export default class Renderer {
 
       const currentX = p.startX + p.dx * easeVal;
       const currentY = p.startY + p.dy * easeVal;
+      if (isOffscreen(currentX, currentY)) continue;
 
       const { cx, cy } = this.#getPos(currentX, currentY);
       const size = ~~(this.CONFIG.EXPLODE_EFFECT.SIZE * (1 - easeVal));

@@ -4,6 +4,7 @@ import { escapeHtml } from "../modules/utils.js";
 
 let upperBound,
   lowerBound,
+  isOffscreen,
   numberWithCommas,
   easeOutQuad,
   judgeTiming,
@@ -34,6 +35,7 @@ const modulesReady = (async () => {
     ({
       upperBound,
       lowerBound,
+      isOffscreen,
       numberWithCommas,
       easeOutQuad,
       judgeTiming,
@@ -719,6 +721,7 @@ const cntRender = () => {
           if (explodingBullets.has(i)) continue;
         }
         createdBullets.add(i);
+        if (isOffscreen(pos.x, pos.y)) continue;
 
         trackMouseSelection(i, 1, 0, pos.x, pos.y, beats, seekMs);
 

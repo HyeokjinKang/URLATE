@@ -2,6 +2,7 @@
 import {
   upperBound,
   lowerBound,
+  isOffscreen,
   msToFrames,
   PRESS_WINDOW_FRAMES,
   RELEASE_LATE_FRAMES,
@@ -544,7 +545,7 @@ const drawBullets = (beats) => {
       createdBullets.add(i);
       destroyParticles.push(...Factory.createExplosions(pos.x, pos.y));
     }
-    Draw.bullet(pos);
+    if (!isOffscreen(pos.x, pos.y)) Draw.bullet(pos);
   }
 };
 

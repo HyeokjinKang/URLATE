@@ -1,6 +1,6 @@
 /* global Howler, Howl, iziToast, url, api, cdn, syncAlert, timeAlert, copiedText, editori18n */
 import { renderVolume, createVolumeControl } from "../modules/settings.js";
-let upperBound, lowerBound, escapeHtml, hitSoundSrc, holdTickSoundSrc;
+let upperBound, lowerBound, isOffscreen, escapeHtml, hitSoundSrc, holdTickSoundSrc;
 let Factory, Updater, Renderer, getCos, getSin, calcAngleDegrees;
 let parsePattern, Timing, PATTERN_VERSION, GRADUAL_TRIGGERS;
 let createPreviewAutoPlay;
@@ -14,7 +14,17 @@ const modulesReady = (async () => {
       import("../modules/pattern.js"),
     ]);
 
-    ({ upperBound, lowerBound, getCos, getSin, calcAngleDegrees, escapeHtml, hitSoundSrc, holdTickSoundSrc } = utils);
+    ({
+      upperBound,
+      lowerBound,
+      isOffscreen,
+      getCos,
+      getSin,
+      calcAngleDegrees,
+      escapeHtml,
+      hitSoundSrc,
+      holdTickSoundSrc,
+    } = utils);
     Factory = factory.default;
     Updater = updater.default;
     Renderer = renderer.default;
@@ -1431,6 +1441,7 @@ const cntRender = () => {
 
         trackMouseSelection(i, 1, 0, pos.x, pos.y, beats);
         cntPositions.push({ element: bullet, x: pos.x, y: pos.y });
+        if (isOffscreen(pos.x, pos.y)) continue;
 
         Draw.bullet(
           {
