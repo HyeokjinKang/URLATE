@@ -1056,15 +1056,15 @@ const tmlRender = () => {
 
     //Timeline time text
     tmlCtx.fillStyle = "#2f91ed";
-    tmlCtx.font = `${tmlCanvasH / 11}px Heebo`;
+    tmlCtx.font = `${tmlCanvasH / 14}px ${FONT_STACK}`;
     tmlCtx.textBaseline = "middle";
     let timeStartX = tmlStartX;
     if (tmlCanvasH / tmlCanvasW <= 0.18) {
       tmlCtx.textAlign = "right";
       if (tmlCanvasH / tmlCanvasW >= 0.17) {
-        tmlCtx.font = `${tmlCanvasH / 15}px Heebo`;
+        tmlCtx.font = `${tmlCanvasH / 19}px ${FONT_STACK}`;
       } else if (tmlCanvasH / tmlCanvasW >= 0.155) {
-        tmlCtx.font = `${tmlCanvasH / 13}px Heebo`;
+        tmlCtx.font = `${tmlCanvasH / 16.5}px ${FONT_STACK}`;
       }
     } else {
       tmlCtx.textAlign = "left";
