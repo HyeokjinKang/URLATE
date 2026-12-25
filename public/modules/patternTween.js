@@ -2,11 +2,11 @@
  * patternTween.js
  * Editor only: eases edited pattern elements from their previous values to the new ones.
  */
-import { easeInQuad, easeOutCubic, isOffscreen } from "./utils.js";
+import { easeOutQuart, isOffscreen } from "./utils.js";
 import { Timing } from "./pattern.js";
 import Updater from "./updater.js";
 
-const DURATION = 200;
+const DURATION = 300;
 const SIDE_DURATION = 400;
 
 const OUTSIDE_X = 110;
@@ -100,11 +100,10 @@ export default class PatternTween {
     const tween = this.tweens.get(this.ids.get(element));
     if (!tween || now - tween.startedAt >= tween.duration) return element;
     const elapsed = Math.max(now - tween.startedAt, 0);
-    const eased = easeOutCubic(Math.min(elapsed / DURATION, 1));
     const result = { ...element };
     for (const name of TWEEN_KEYS[key]) {
       if (!(name in tween.from)) continue;
-      const ratio = name == "side" ? elapsed / SIDE_DURATION : eased;
+      const ratio = easeOutQuart(Math.min(elapsed / (name == "side" ? SIDE_DURATION : DURATION), 1));
       result[name] = mix(tween.from[name], valueOf(element, name), ratio);
     }
     return result;
@@ -156,8 +155,6 @@ export default class PatternTween {
     const pos = Updater.bulletPos({ ...bullet, direction }, beat, timing);
     if (isOffscreen(pos.x, pos.y)) return { ...pos, direction };
     const hidden = 1 - Math.abs(bullet.side - 0.5) * 2;
-    const isLeaving = direction != bullet.direction;
-    const ratio = isLeaving ? easeInQuad(hidden) : 1 - easeOutCubic(1 - hidden);
-    return { ...pos, x: mix(pos.x, direction == "L" ? -OUTSIDE_X : OUTSIDE_X, ratio), direction };
+    return { ...pos, x: mix(pos.x, direction == "L" ? -OUTSIDE_X : OUTSIDE_X, hidden), direction };
   }
 }
