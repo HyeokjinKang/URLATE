@@ -1105,6 +1105,10 @@ export default class Renderer {
     const { ctx } = this;
     const now = Date.now();
     const skin = this.skin.bullet;
+    const isGradient = skin.type === "gradient";
+
+    ctx.save();
+    if (!isGradient) this.#applyStyle(skin, 0, 0, 0, 100, false);
 
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -1122,16 +1126,22 @@ export default class Renderer {
 
       if (size <= 0) continue;
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.translate(cx, cy);
-
-      this.#applyStyle(skin, 0, 0, size, 100, false);
-
-      ctx.arc(0, 0, size, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      if (isGradient) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        this.#applyStyle(skin, 0, 0, size, 100, false);
+        ctx.beginPath();
+        ctx.arc(0, 0, size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(cx, cy, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
+
+    ctx.restore();
   }
 
   #createLayer(w, h) {

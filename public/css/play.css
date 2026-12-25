@@ -698,11 +698,11 @@ body {
   opacity: 0;
   pointer-events: none;
   position: fixed;
-  top: -2vh;
+  top: 0;
   left: 0;
   width: 100vw;
   height: 100vh;
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: center;
   color: black;
@@ -724,10 +724,10 @@ body {
 
 @keyframes floatResume {
   0% {
-    top: -2vh;
+    transform: translateY(-2vh);
   }
   100% {
-    top: 2vh;
+    transform: translateY(2vh);
   }
 }
 
