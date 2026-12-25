@@ -4,14 +4,16 @@ let upperBound, lowerBound, isOffscreen, escapeHtml, hitSoundSrc, holdTickSoundS
 let Factory, Updater, Renderer, getCos, getSin, calcAngleDegrees;
 let parsePattern, Timing, PATTERN_VERSION, GRADUAL_TRIGGERS;
 let createPreviewAutoPlay;
+let PatternTween;
 const modulesReady = (async () => {
   try {
-    const [utils, factory, updater, renderer, patternModule] = await Promise.all([
+    const [utils, factory, updater, renderer, patternModule, patternTween] = await Promise.all([
       import("../modules/utils.js"),
       import("../modules/factory.js"),
       import("../modules/updater.js"),
       import("../modules/renderer.js"),
       import("../modules/pattern.js"),
+      import("../modules/patternTween.js"),
     ]);
 
     ({
@@ -29,6 +31,8 @@ const modulesReady = (async () => {
     Updater = updater.default;
     Renderer = renderer.default;
     ({ parsePattern, Timing, PATTERN_VERSION, GRADUAL_TRIGGERS } = patternModule);
+    PatternTween = patternTween.default;
+    tween = new PatternTween();
   } catch (err) {
     console.error("Error occurred while loading modules: ", err);
   }
@@ -148,6 +152,8 @@ let pattern = {
   triggers: [],
 };
 let patternHistory = [];
+let tween;
+let view = null;
 let pointingTmlElement = { v1: "", v2: "", i: "" };
 let pointingCntElement = { v1: "", v2: "", i: "" };
 let selectedCntElement = { v1: "", v2: "", i: "" };
@@ -842,6 +848,7 @@ const tmlRender = () => {
     //Initialize
     eraseTml();
     const seekMs = song.seek() * 1000;
+    const { timing } = view;
     const beats = timing.beatAt(seekMs);
     const tmlStartX = tmlCanvasW / 10, //timeline(element view) start X
       startX = tmlCanvasW / 80,
@@ -867,7 +874,7 @@ const tmlRender = () => {
     // Converted to beats: overlapThreshold = (2 * height/3) / beatToPx.
     const overlapThreshold = beatToPx > 0 ? (2 * height) / (3 * beatToPx) : Infinity;
     const visible = [0, 1, 2].map((v1) => {
-      const elements = pattern[elementKeys[v1]];
+      const elements = view.elements[v1];
       let reach = 0;
       if (durationValues[v1].length) for (const element of elements) reach = Math.max(reach, spanOf(v1, element));
       const start = lowerBound(elements, renderStart - reach);
@@ -926,11 +933,12 @@ const tmlRender = () => {
       const { elements, start, end, laneOf } = visible[v1];
       for (let j = start; j < end; j++) {
         const element = elements[j];
+        const i = viewIndex(v1, j);
         const x = tmlStartX + (element.beat - renderStart) * beatToPx;
         const y = rowY(v1, laneOf[j - start] ?? 0);
-        if (mouseMode == 1 && x >= tmlStartX) trackMouseSelection(j, v1, v1 == 1 ? 0 : element.value, x, y, beats);
-        recordPosition(element, x, y);
-        const outline = isSelectedElement(v1, j) ? "#222" : isPointedElement(v1, j) ? "rgba(0, 0, 0, 0.35)" : null;
+        if (mouseMode == 1 && x >= tmlStartX) trackMouseSelection(i, v1, v1 == 1 ? 0 : element.value, x, y, beats);
+        recordPosition(pattern[elementKeys[v1]][i], x, y);
+        const outline = isSelectedElement(v1, i) ? "#222" : isPointedElement(v1, i) ? "rgba(0, 0, 0, 0.35)" : null;
         const span = spanOf(v1, element);
         if (span > 0) {
           tmlCtx.save();
@@ -959,17 +967,18 @@ const tmlRender = () => {
     //Destroy trigger links
     if (isKindShown(1) && isKindShown(2)) {
       const positions = new Map(tmlPositions.map((position) => [position.element, position]));
-      const { elements, start, end } = visible[2];
+      const { start, end } = visible[2];
       tmlCtx.save();
       tmlCtx.strokeStyle = "rgba(232, 96, 76, 0.85)";
       tmlCtx.lineWidth = pixelRatio * 1.5;
       for (let j = start; j < end; j++) {
-        const trigger = elements[j];
+        const i = viewIndex(2, j);
+        const trigger = pattern.triggers[i];
         if (trigger.value != 0) continue;
         const from = positions.get(trigger);
         const to = positions.get(pattern.bullets[trigger.num]);
         if (!from || !to) continue;
-        const isActive = selectedCheck(2, j) || isSelectedElement(1, trigger.num) || isPointedElement(1, trigger.num);
+        const isActive = selectedCheck(2, i) || isSelectedElement(1, trigger.num) || isPointedElement(1, trigger.num);
         if (!isActive) continue;
         tmlCtx.setLineDash([pixelRatio * 4, pixelRatio * 3]);
         tmlCtx.beginPath();
@@ -1266,6 +1275,8 @@ const trackDestroyedBullets = (end) => {
   }
 };
 
+const viewIndex = (v1, i) => view.indexes[v1]?.[i] ?? i;
+
 const cntRender = () => {
   if (!stopRenderFlag) window.requestAnimationFrame(cntRender);
   else return;
@@ -1301,7 +1312,13 @@ const cntRender = () => {
     const isSongPlaying = song.playing();
     const seekMs = song.seek() * 1000;
     refreshPatternCache();
-    const beats = Number(timing.beatAt(seekMs - (isSongPlaying ? offset + sync - visualSync : 0)).toPrecision(10));
+    const isViewMoved = !!view?.isMoving;
+    view = tween.view(pattern, timing);
+    if (isViewMoved || view.isMoving) isTmlUpdateNeeded = true;
+    const [notes, bullets, triggers] = view.elements;
+    const visualMs = seekMs - (isSongPlaying ? offset + sync - visualSync : 0);
+    const patternBeats = Number(timing.beatAt(visualMs).toPrecision(10));
+    const beats = Number(view.timing.beatAt(visualMs).toPrecision(10));
 
     // Metronome
     const rawSeekMs = song.seek() * 1000;
@@ -1325,23 +1342,24 @@ const cntRender = () => {
     }
 
     // Initialize triggers
-    bpm = timing.bpmAt(beats);
-    globalAlpha = timing.opacityAt(beats);
+    bpm = timing.bpmAt(patternBeats);
+    globalAlpha = view.timing.opacityAt(beats);
 
     // Draw Grids
     if (gridToggle) Draw.meshGrid();
-    if (circleToggle && selectedCntElement.v1 === 0) Draw.radialGrid(pattern.patterns[selectedCntElement.i]);
+    if (circleToggle && selectedCntElement.v1 === 0)
+      Draw.radialGrid(tween.shown("patterns", pattern.patterns[selectedCntElement.i]));
     Draw.axis();
 
     // Track triggers from start to now
-    let end = upperBound(pattern.triggers, beats);
-    const nowSpeed = timing.speedAt(beats);
+    let end = upperBound(pattern.triggers, patternBeats);
+    const nowSpeed = timing.speedAt(patternBeats);
     trackDestroyedBullets(end);
     if (endTriggerIndex != -1 && endTriggerIndex < end) song.stop();
 
     cntCtx.globalAlpha = globalAlpha;
 
-    for (const trigger of textTriggers) {
+    for (const trigger of view.indexes[2] ? triggers.filter(({ value }) => value == 5) : textTriggers) {
       if (trigger.beat <= beats && beats <= trigger.beat + trigger.duration) Draw.triggerText(trigger);
     }
 
@@ -1349,24 +1367,23 @@ const cntRender = () => {
     let renderDuration = 5 / speed;
 
     let start = 0;
-    end = upperBound(pattern.patterns, beats + renderDuration);
+    end = upperBound(notes, beats + renderDuration);
 
     // Mouse tracking loop
     cntPositions = [];
     let prevNoteBeat = -1;
     for (let i = start; i < end; i++) {
-      if (pattern.patterns[i].beat >= prevNoteBeat - 0.01 && pattern.patterns[i].beat <= prevNoteBeat + 0.01) {
+      const note = notes[i];
+      const index = viewIndex(0, i);
+      if (!view.indexes[0] && note.beat >= prevNoteBeat - 0.01 && note.beat <= prevNoteBeat + 0.01) {
         displayMessage(
           "Error",
-          `[URLATE] validationError: Note_${i} of the beat ${pattern.patterns[i].beat} is too close to Note_${i - 1}.`,
+          `[URLATE] validationError: Note_${i} of the beat ${note.beat} is too close to Note_${i - 1}.`,
         );
       }
-      prevNoteBeat = pattern.patterns[i].beat;
-      if (mouseMode == 0)
-        trackMouseSelection(i, 0, pattern.patterns[i].value, pattern.patterns[i].x, pattern.patterns[i].y, beats);
-      if (isNotePointable(pattern.patterns[i], beats)) {
-        cntPositions.push({ element: pattern.patterns[i], x: pattern.patterns[i].x, y: pattern.patterns[i].y });
-      }
+      prevNoteBeat = note.beat;
+      if (mouseMode == 0) trackMouseSelection(index, 0, note.value, note.x, note.y, beats);
+      if (isNotePointable(note, beats)) cntPositions.push({ element: pattern.patterns[index], x: note.x, y: note.y });
     }
 
     // Note drawing loop
@@ -1384,7 +1401,7 @@ const cntRender = () => {
     };
     const recentPassed = [];
     for (let i = start; i < end; i++) {
-      const note = pattern.patterns[i];
+      const note = notes[i];
       if (!isNotePassed(note)) continue;
       const passBeat = note.value == 2 ? note.beat + note.duration : note.beat;
       let r = recentPassed.length;
@@ -1398,39 +1415,40 @@ const cntRender = () => {
       const rank = recentPassed.findIndex((p) => p.i == i);
       return rank == -1 ? 0 : 0.3 - 0.1 * rank;
     };
-    const noteAlpha = (i) => (isNotePassed(pattern.patterns[i]) ? ghostAlpha(i) : 0.4);
+    const noteAlpha = (i) => (isNotePassed(notes[i]) ? ghostAlpha(i) : 0.4);
 
     for (let i = end - 1; i >= start; i--) {
       if (i > 0) {
         const connectorAlpha = Math.max(noteAlpha(i - 1), noteAlpha(i));
-        if (connectorAlpha > 0) Draw.noteConnector(pattern.patterns[i - 1], pattern.patterns[i], connectorAlpha);
+        if (connectorAlpha > 0) Draw.noteConnector(notes[i - 1], notes[i], connectorAlpha);
       }
 
-      if (!isNotePassed(pattern.patterns[i])) {
+      if (!isNotePassed(notes[i])) {
         _noteState.globalAlpha = globalAlpha;
         _noteState.isGrabbed = _noteState.progress >= 100;
-        _noteState.isSelected = selectedCheck(0, i);
+        _noteState.isSelected = selectedCheck(0, viewIndex(0, i));
         Draw.note(
           {
-            ...pattern.patterns[i],
-            debugIndex: i,
+            ...notes[i],
+            debugIndex: viewIndex(0, i),
           },
           _noteState,
         );
       } else {
         const alpha = ghostAlpha(i);
-        if (alpha > 0) Draw.noteShadow(pattern.patterns[i], alpha);
+        if (alpha > 0) Draw.noteShadow(notes[i], alpha);
       }
     }
 
     //Bullet render
-    start = lowerBound(pattern.bullets, beats - 32);
-    end = upperBound(pattern.bullets, beats);
-    for (let i = start; i < end; i++) {
+    start = lowerBound(bullets, beats - 32);
+    end = upperBound(bullets, beats);
+    for (let j = start; j < end; j++) {
+      const i = viewIndex(1, j);
       if (!destroyedBullets.has(i) || explodingBullets.has(i)) {
-        const bullet = pattern.bullets[i];
+        const bullet = bullets[j];
 
-        const pos = Updater.bulletPos(bullet, beats, timing);
+        const pos = PatternTween.bulletPos(bullet, beats, view.timing);
 
         if (!createdBullets.has(i) || explodingBullets.has(i)) {
           if (!prevCreatedBullets.has(i) || explodingBullets.has(i))
@@ -1440,14 +1458,13 @@ const cntRender = () => {
         createdBullets.add(i);
 
         trackMouseSelection(i, 1, 0, pos.x, pos.y, beats);
-        cntPositions.push({ element: bullet, x: pos.x, y: pos.y });
+        cntPositions.push({ element: pattern.bullets[i], x: pos.x, y: pos.y });
         if (isOffscreen(pos.x, pos.y)) continue;
 
         Draw.bullet(
           {
             ...pos,
             location: pattern.bullets[i].location,
-            direction: pattern.bullets[i].direction,
             debugIndex: i,
           },
           {
@@ -1581,7 +1598,13 @@ const cntRender = () => {
     }
 
     if (isAutoPreviewing) {
-      const { cursor, hits, ticks, releases } = autoPreview.step({ beats, pattern, timing, rate, destroyedBullets });
+      const { cursor, hits, ticks, releases } = autoPreview.step({
+        beats: patternBeats,
+        pattern,
+        timing,
+        rate,
+        destroyedBullets,
+      });
       for (let i = 0; i < hits.length + releases.length; i++) hitSound.play();
       for (let i = 0; i < ticks.length; i++) holdTickSound.play();
       for (const i of hits) {
@@ -2507,13 +2530,15 @@ const patternChanged = () => {
 
 const recordHistory = () => {
   isPatternStale = true;
+  const previous = patternHistory[patternSeek];
+  if (previous && !dragGroup) tween.start(previous, pattern);
 
   // Clear all following history from the current midpoint.
   if (patternSeek != patternHistory.length - 1) {
     patternHistory.splice(patternSeek + 1, patternHistory.length - 1 - patternSeek);
   }
 
-  patternHistory.push(structuredClone(pattern));
+  patternHistory.push(tween.clone(pattern));
   if (patternHistory.length > 50) {
     patternHistory.splice(0, patternHistory.length - 50);
   }
@@ -2525,7 +2550,9 @@ const recordHistory = () => {
 const restorePattern = (seek) => {
   if (seek >= 0 && seek < patternHistory.length) {
     patternSeek = seek;
-    pattern = structuredClone(patternHistory[seek]);
+    const previous = pattern;
+    pattern = tween.clone(patternHistory[seek]);
+    tween.start(previous, pattern);
     isPatternStale = true;
     ({ bpm, speed, offset } = pattern.information);
     settingsPropertiesTextbox[4].value = bpm;

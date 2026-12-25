@@ -17,6 +17,8 @@ import {
   isOffscreen,
 } from "./utils.js";
 
+const roundLabel = (value) => Math.round(value * 100) / 100;
+
 /** Takes the data and renders it into the canvas context. */
 export default class Renderer {
   /**
@@ -269,7 +271,7 @@ export default class Renderer {
         this.outlinedText(`Note_${note.debugIndex}`, 0, -textY);
       }
       ctx.textBaseline = "top";
-      this.outlinedText(`(X: ${x}, Y: ${y})`, 0, textY);
+      this.outlinedText(`(X: ${roundLabel(x)}, Y: ${roundLabel(y)})`, 0, textY);
 
       ctx.fillStyle = "#ebd534";
       ctx.strokeStyle = "#ebd534";
@@ -444,7 +446,11 @@ export default class Renderer {
         this.outlinedText(`Bullet_${bullet.debugIndex}`, cx, cy - 1.5 * w);
       }
       ctx.textBaseline = "top";
-      this.outlinedText(`(Angle: ${bullet.direction === "L" ? realAngle : realAngle - 180})`, cx, cy + 1.5 * w);
+      this.outlinedText(
+        `(Angle: ${roundLabel(bullet.direction === "L" ? realAngle : realAngle - 180)})`,
+        cx,
+        cy + 1.5 * w,
+      );
       if (bullet.location !== undefined) {
         this.outlinedText(`(Loc: ${bullet.location})`, cx, cy + 1.5 * w + this.CONFIG.UI.DEFAULT_FONT_SIZE);
       }
