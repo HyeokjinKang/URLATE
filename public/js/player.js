@@ -83,7 +83,6 @@ let patternLength = 0;
 let difficultyNames = ["EZ", "MID", "HARD"];
 let settings, sync, visualSync, song, tracks, pixelRatio, offset, speed;
 let timing = null;
-let pointingCntElement = [{ v1: "", v2: "", i: "" }];
 let clickParticles = [];
 let destroyParticles = [];
 let judgeParticles = [];
@@ -206,6 +205,17 @@ const tracksReady =
         });
 
 const calcBeats = (seek = song.seek() * 1000) => Number(timing.beatAt(seek - (offset + sync)).toPrecision(10));
+
+/** Older events have an unusable clock or outlived a stall, so they count as happening now. */
+const MAX_INPUT_DELAY_MS = 100;
+
+/** Song position in ms at the time an input event was created. */
+const seekAtInput = (event) => {
+  const seekMs = song.seek() * 1000;
+  const delay = performance.now() - event.timeStamp;
+  if (!song.playing() || !(delay > 0 && delay <= MAX_INPUT_DELAY_MS)) return seekMs;
+  return Math.max(0, seekMs - delay * rate);
+};
 
 const framesFrom = (target, beats) => msToFrames((timing.msAt(beats) - timing.msAt(target)) / rate);
 
@@ -482,9 +492,9 @@ const REPLAY_VERSION = 2;
 const roundTo = (value, digits) => Number(value.toFixed(digits));
 
 /** Event row: [seekMs, wallMs, kind, index, mouseX, mouseY, judge, key]. index is -1 when no note or bullet applies. */
-const logEvent = (kind, index = -1, judge = "", key = "") => {
+const logEvent = (kind, index = -1, judge = "", key = "", seekMs = song.seek() * 1000) => {
   record.push([
-    roundTo(song.seek() * 1000, 2),
+    roundTo(seekMs, 2),
     roundTo(performance.now() - recordStartMs, 1),
     kind,
     index,
@@ -609,7 +619,6 @@ const cntRender = () => {
     if (comboAlert) Draw.comboAlert(comboAlertCount, comboAlertMs);
 
     ctx.lineWidth = 5;
-    pointingCntElement = [{ v1: "", v2: "", i: "" }];
 
     const renderTexts = [];
 
@@ -653,20 +662,6 @@ const cntRender = () => {
 
     let start = lowerBound(pattern.patterns, beats - noteMaxDuration);
     let end = upperBound(pattern.patterns, beats + renderDuration);
-    for (let i = start; i < end; i++) {
-      const p = (1 - (pattern.patterns[i].beat - beats) / renderDuration) * 100;
-      if (p >= 50) {
-        trackMouseSelection(
-          i,
-          0,
-          pattern.patterns[i].value,
-          pattern.patterns[i].x,
-          pattern.patterns[i].y,
-          beats,
-          seekMs,
-        );
-      }
-    }
     const _noteState = {
       progress: 0,
       tailProgress: 0,
@@ -723,7 +718,7 @@ const cntRender = () => {
         createdBullets.add(i);
         if (isOffscreen(pos.x, pos.y)) continue;
 
-        trackMouseSelection(i, 1, 0, pos.x, pos.y, beats, seekMs);
+        checkBulletHit(i, pos, seekMs);
 
         Draw.bullet(pos);
       }
@@ -1086,51 +1081,41 @@ const submitRecord = async (rank, accuracy) => {
   }
 };
 
-const trackMouseSelection = (i, v1, v2, x, y, beats, seekMs) => {
-  if (song.playing()) {
-    const powX = ((((mouseX - x) * canvasOW) / 200) * pixelRatio * settings.display.canvasRes) / 100;
-    const powY = ((((mouseY - y) * canvasOH) / 200) * pixelRatio * settings.display.canvasRes) / 100;
-    const distSq = powX * powX + powY * powY;
-    switch (v1) {
-      case 0: {
-        const p = (1 - (pattern.patterns[i].beat - beats) / (5 / speed)) * 100;
-        const t = ((beats - pattern.patterns[i].beat) / pattern.patterns[i].duration) * 100;
-        if (
-          distSq <= (canvasW / 40) * (canvasW / 40) &&
-          (pattern.patterns[i].value == 2
-            ? t <= 100
-            : framesFrom(pattern.patterns[i].beat, beats) <= PRESS_WINDOW_FRAMES) &&
-          framesFrom(pattern.patterns[i].beat, beats) >= -PRESS_WINDOW_FRAMES &&
-          p >= 0
-        ) {
-          pointingCntElement.push({ v1, v2, i });
-        }
-        break;
-      }
-      case 1:
-        if (distSq <= (canvasW / 80) * (canvasW / 80)) {
-          if (!destroyedBullets.has(i)) {
-            bullet++;
-            missPoint.push(seekMs);
-            combo = 0;
-            medalCheck(medal);
-            destroyParticles.push(...Factory.createExplosions(x, y));
-            destroyedBullets.add(i);
-            showOverlay();
-            logEvent("bullet", i);
-            keyInput.push({ judge: "Bullet", key: "-", time: Date.now() });
-          }
-        }
-        break;
-      default:
-        ctx.font = UIFontNormal;
-        ctx.fillStyle = "#F55";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "top";
-        ctx.fillText(`trackMouseSelection:Undefined element.`, canvasW / 100, canvasH / 100);
-        console.error(`trackMouseSelection:Undefined element.`);
-    }
+/** Hit radii, in canvas widths. */
+const NOTE_RADIUS_RATIO = 1 / 40;
+const BULLET_RADIUS_RATIO = 1 / 80;
+
+const isCursorWithin = (x, y, radiusRatio) => {
+  const dx = ((mouseX - x) * canvasOW) / 200;
+  const dy = ((mouseY - y) * canvasOH) / 200;
+  const radius = canvasOW * radiusRatio;
+  return dx * dx + dy * dy <= radius * radius;
+};
+
+/** Index of the note under the cursor that a press at this beat hits, or -1. */
+const noteUnderCursor = (beats, isWheel) => {
+  const { patterns } = pattern;
+  const end = upperBound(patterns, beats + 2.5 / speed);
+  for (let i = lowerBound(patterns, beats - noteMaxDuration); i < end; i++) {
+    const note = patterns[i];
+    if (destroyedNotes.has(i) || (note.value == 1) != isWheel) continue;
+    if (Math.abs(framesFrom(note.beat, beats)) > PRESS_WINDOW_FRAMES) continue;
+    if (isCursorWithin(note.x, note.y, NOTE_RADIUS_RATIO)) return i;
   }
+  return -1;
+};
+
+const checkBulletHit = (i, pos, seekMs) => {
+  if (!song.playing() || destroyedBullets.has(i) || !isCursorWithin(pos.x, pos.y, BULLET_RADIUS_RATIO)) return;
+  bullet++;
+  missPoint.push(seekMs);
+  combo = 0;
+  medalCheck(medal);
+  destroyParticles.push(...Factory.createExplosions(pos.x, pos.y));
+  destroyedBullets.add(i);
+  showOverlay();
+  logEvent("bullet", i);
+  keyInput.push({ judge: "Bullet", key: "-", time: Date.now() });
 };
 
 const showOverlay = () => {
@@ -1140,7 +1125,7 @@ const showOverlay = () => {
   }, 100);
 };
 
-const compClicked = (isTyped, key, isWheel, label = keyLabel(key, isWheel)) => {
+const compClicked = (event, isTyped, key, isWheel, label = keyLabel(key, isWheel)) => {
   if (isMenuOpened || !menuAllowed || mouseClicked == key) return;
   if (!song.playing() && isPaused) {
     if (needsPointerLock()) lockPointer();
@@ -1152,23 +1137,22 @@ const compClicked = (isTyped, key, isWheel, label = keyLabel(key, isWheel)) => {
   if (key && !isWheel) mouseClicked = key;
   else if (!isWheel) mouseClicked = true;
   mouseClickedMs = Date.now();
-  const beats = calcBeats();
-  for (let i = 0; i < pointingCntElement.length; i++) {
-    const el = pointingCntElement[i];
-    if (el.v1 === 0 && !destroyedNotes.has(el.i) && (el.v2 !== 1) == !isWheel) {
-      if (el.v2 == 1 && pattern.patterns[el.i].direction != key) return;
-      hitNote(el.i, key, isWheel, beats, label);
-      return;
-    }
+  const seekMs = seekAtInput(event);
+  const beats = calcBeats(seekMs);
+  const i = song.playing() ? noteUnderCursor(beats, isWheel) : -1;
+  if (i >= 0) {
+    if (isWheel && pattern.patterns[i].direction != key) return;
+    hitNote(i, key, isWheel, beats, label, seekMs);
+    return;
   }
   keyInput.push({ judge: "Empty", key: label, time: Date.now() });
-  if (song.playing()) logEvent("empty", -1, "", label);
+  if (song.playing()) logEvent("empty", -1, "", label, seekMs);
   clickParticles.push(Factory.createClickDefault(mouseX, mouseY));
 };
 
 const keyLabel = (key, isWheel) => (isWheel ? (key == 1 ? "↑" : "↓") : key != undefined ? key : "•");
 
-const hitNote = (i, key, isWheel, beats, label = keyLabel(key, isWheel)) => {
+const hitNote = (i, key, isWheel, beats, label = keyLabel(key, isWheel), seekMs) => {
   const pNote = pattern.patterns[i];
   const x = pNote.x;
   const y = pNote.y;
@@ -1184,7 +1168,7 @@ const hitNote = (i, key, isWheel, beats, label = keyLabel(key, isWheel)) => {
   }
   clickParticles.push(Factory.createClickNote(x, y, pNote.value, judgeSkin, judge, pNote.direction));
   judgeParticles.push(Factory.createJudge(x, y, judgeSkin, judge, timing));
-  logEvent("press", i, judge, label);
+  logEvent("press", i, judge, label, seekMs);
   keyInput.push({ judge, key: label, time: Date.now() });
 };
 
@@ -1338,7 +1322,7 @@ const advanceHoldTicks = (i, beats) => {
   }
 };
 
-const releaseHoldNote = (i, judge, beats) => {
+const releaseHoldNote = (i, judge, beats, seekMs) => {
   const note = pattern.patterns[i];
   const { total, key } = holdTicks.get(i);
   advanceHoldTicks(i, beats);
@@ -1352,7 +1336,7 @@ const releaseHoldNote = (i, judge, beats) => {
   note.beat = beats - note.duration;
   addScore(judge, 2 / total);
   judgeParticles.push(Factory.createJudge(note.x, note.y, judgeSkin, judge, timing));
-  logEvent("release", i, judge, key);
+  logEvent("release", i, judge, key, seekMs);
   keyInput.push({ judge, key, time: Date.now() });
   checkLastNote(i);
 };
@@ -1469,7 +1453,6 @@ const retry = () => {
     speed = pattern.information.speed;
     nowSpeed = pattern.information.speed;
     currentTriggerIndex = 0;
-    pointingCntElement = [{ v1: "", v2: "", i: "" }];
     clickParticles = [];
     destroyParticles = [];
     judgeParticles = [];
@@ -1579,10 +1562,10 @@ const globalScrollEvent = (e) => {
     } else {
       if (delta == 1) {
         //UP
-        compClicked(false, 1, true);
+        compClicked(e, false, 1, true);
       } else {
         //DOWN
-        compClicked(false, -1, true);
+        compClicked(e, false, -1, true);
       }
     }
   }
@@ -1595,9 +1578,10 @@ const medalCheck = (n) => {
   }
 };
 
-const checkHoldNote = (key, label = key) => {
-  const beats = calcBeats();
-  if (song.playing()) logEvent("up", -1, "", pressingKeys.get(key) ?? label);
+const checkHoldNote = (key, label = key, event = null) => {
+  const seekMs = event ? seekAtInput(event) : song.seek() * 1000;
+  const beats = calcBeats(seekMs);
+  if (song.playing()) logEvent("up", -1, "", pressingKeys.get(key) ?? label, seekMs);
   mouseClicked = false;
   mouseClickedMs = Date.now();
   pressingKeys.delete(key);
@@ -1606,7 +1590,7 @@ const checkHoldNote = (key, label = key) => {
   delete keyPressing[key];
   if (!grabbedNotes.has(i) || grabbedNotes.has(`${i}!`)) return;
   const note = pattern.patterns[i];
-  releaseHoldNote(i, judgeReleaseTiming(framesFrom(note.beat + note.duration, beats)), beats);
+  releaseHoldNote(i, judgeReleaseTiming(framesFrom(note.beat + note.duration, beats)), beats, seekMs);
 };
 
 const keyId = (e) => e.code || e.key;
@@ -1633,7 +1617,7 @@ document.addEventListener("keydown", (e) => {
       return;
     }
     pressingKeys.set(keyId(e), e.key);
-    compClicked(true, keyId(e), false, e.key);
+    compClicked(e, true, keyId(e), false, e.key);
   }
 });
 
@@ -1643,7 +1627,7 @@ document.addEventListener("keyup", (e) => {
   } else if (e.key == "Shift") {
     shiftDown = false;
   }
-  checkHoldNote(keyId(e), e.key);
+  checkHoldNote(keyId(e), e.key, e);
 });
 
 window.addEventListener("resize", () => {
@@ -1673,10 +1657,10 @@ document
   .getElementById("componentCanvas")
   .addEventListener("onpointerrawupdate" in window ? "pointerrawupdate" : "pointermove", trackMousePos);
 document.getElementById("componentCanvas").addEventListener("mousedown", (event) => {
-  compClicked(false, `${event.button}mouse`, false);
+  compClicked(event, false, `${event.button}mouse`, false);
 });
 document.getElementById("componentCanvas").addEventListener("mouseup", (event) => {
-  checkHoldNote(`${event.button}mouse`);
+  checkHoldNote(`${event.button}mouse`, undefined, event);
 });
 
 document.addEventListener("contextmenu", (event) => event.preventDefault());
