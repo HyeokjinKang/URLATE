@@ -21,14 +21,16 @@ const query = new URLSearchParams(window.location.search);
 const autoPlay = mode == "play" ? localStorage.autoPlay == "true" : mode == "test" && query.get("auto") == "1";
 let Factory, Updater, Renderer, createGameAutoPlay;
 let parsePattern, Timing;
+let CursorSweep, firstHit;
 const modulesReady = (async () => {
   try {
-    const [utils, factory, updater, renderer, patternModule, autoplay] = await Promise.all([
+    const [utils, factory, updater, renderer, patternModule, sweepModule, autoplay] = await Promise.all([
       import("../modules/utils.js"),
       import("../modules/factory.js"),
       import("../modules/updater.js"),
       import("../modules/renderer.js"),
       import("../modules/pattern.js"),
+      import("../modules/sweep.js"),
       autoPlay ? import(`../modules/autoplay.js${new URL(import.meta.url).search}`) : null,
     ]);
 
@@ -53,6 +55,8 @@ const modulesReady = (async () => {
     Renderer = renderer.default;
     createGameAutoPlay = autoplay?.createGameAutoPlay;
     ({ parsePattern, Timing } = patternModule);
+    ({ CursorSweep, firstHit } = sweepModule);
+    cursorSweep = new CursorSweep();
   } catch (err) {
     console.error("Error occurred while loading modules: ", err);
   }
@@ -170,6 +174,7 @@ let UIFontNormal = "",
   UIFontItalic = "";
 const albumImg = new Image();
 let auto = null;
+let cursorSweep = null;
 
 document.addEventListener("DOMContentLoaded", () => {
   fetch(`${api}/user`, {
@@ -209,12 +214,17 @@ const calcBeats = (seek = song.seek() * 1000) => Number(timing.beatAt(seek - (of
 /** Older events have an unusable clock or outlived a stall, so they count as happening now. */
 const MAX_INPUT_DELAY_MS = 100;
 
-/** Song position in ms at the time an input event was created. */
-const seekAtInput = (event) => {
+/** Time an input event was created, on the performance.now() clock. */
+const inputTime = (event) => {
+  const now = performance.now();
+  const delay = now - event.timeStamp;
+  return delay > 0 && delay <= MAX_INPUT_DELAY_MS ? event.timeStamp : now;
+};
+
+/** Song position in ms at a recent performance.now() time. */
+const seekAt = (time) => {
   const seekMs = song.seek() * 1000;
-  const delay = performance.now() - event.timeStamp;
-  if (!song.playing() || !(delay > 0 && delay <= MAX_INPUT_DELAY_MS)) return seekMs;
-  return Math.max(0, seekMs - delay * rate);
+  return song.playing() ? Math.max(0, seekMs - (performance.now() - time) * rate) : seekMs;
 };
 
 const framesFrom = (target, beats) => msToFrames((timing.msAt(beats) - timing.msAt(target)) / rate);
@@ -492,14 +502,21 @@ const REPLAY_VERSION = 2;
 const roundTo = (value, digits) => Number(value.toFixed(digits));
 
 /** Event row: [seekMs, wallMs, kind, index, mouseX, mouseY, judge, key]. index is -1 when no note or bullet applies. */
-const logEvent = (kind, index = -1, judge = "", key = "", seekMs = song.seek() * 1000) => {
+const logEvent = (
+  kind,
+  index = -1,
+  judge = "",
+  key = "",
+  seekMs = song.seek() * 1000,
+  cursor = { x: mouseX, y: mouseY },
+) => {
   record.push([
     roundTo(seekMs, 2),
     roundTo(performance.now() - recordStartMs, 1),
     kind,
     index,
-    roundTo(mouseX, 2),
-    roundTo(mouseY, 2),
+    roundTo(cursor.x, 2),
+    roundTo(cursor.y, 2),
     judge,
     key == null ? "" : String(key),
   ]);
@@ -616,6 +633,10 @@ const cntRender = () => {
 
     if (resultMs != 0 && resultMs + 500 <= now) return;
 
+    if (auto && song.playing()) auto.step(beats, { x: mouseX, y: mouseY });
+    if (recordStartMs && !isPaused && song.playing()) sampleCursor(songMs);
+    sweepBullets(performance.now(), songMs);
+
     if (comboAlert) Draw.comboAlert(comboAlertCount, comboAlertMs);
 
     ctx.lineWidth = 5;
@@ -656,9 +677,6 @@ const cntRender = () => {
     for (let textObj of renderTexts) Draw.triggerText(textObj);
 
     let renderDuration = 5 / speed;
-
-    if (auto && song.playing()) auto.step(beats, { x: mouseX, y: mouseY });
-    if (recordStartMs && !isPaused && song.playing()) sampleCursor(songMs);
 
     let start = lowerBound(pattern.patterns, beats - noteMaxDuration);
     let end = upperBound(pattern.patterns, beats + renderDuration);
@@ -717,8 +735,6 @@ const cntRender = () => {
         }
         createdBullets.add(i);
         if (isOffscreen(pos.x, pos.y)) continue;
-
-        checkBulletHit(i, pos, seekMs);
 
         Draw.bullet(pos);
       }
@@ -847,6 +863,7 @@ const trackMousePos = (e) => {
     mouseX = clampCursor(((e.clientX / canvasOW) * 200 - 100) * sens);
     mouseY = clampCursor(((e.clientY / canvasOH) * 200 - 100) * sens);
   }
+  cursorSweep?.move(inputTime(e), mouseX, mouseY);
 };
 
 const isPointerLocked = () => document.pointerLockElement === canvas;
@@ -1085,10 +1102,10 @@ const submitRecord = async (rank, accuracy) => {
 const NOTE_RADIUS_RATIO = 1 / 40;
 const BULLET_RADIUS_RATIO = 1 / 80;
 
-const isCursorWithin = (x, y, radiusRatio) => {
+const isCursorOnNote = (x, y) => {
   const dx = ((mouseX - x) * canvasOW) / 200;
   const dy = ((mouseY - y) * canvasOH) / 200;
-  const radius = canvasOW * radiusRatio;
+  const radius = canvasOW * NOTE_RADIUS_RATIO;
   return dx * dx + dy * dy <= radius * radius;
 };
 
@@ -1100,21 +1117,78 @@ const noteUnderCursor = (beats, isWheel) => {
     const note = patterns[i];
     if (destroyedNotes.has(i) || (note.value == 1) != isWheel) continue;
     if (Math.abs(framesFrom(note.beat, beats)) > PRESS_WINDOW_FRAMES) continue;
-    if (isCursorWithin(note.x, note.y, NOTE_RADIUS_RATIO)) return i;
+    if (isCursorOnNote(note.x, note.y)) return i;
   }
   return -1;
 };
 
-const checkBulletHit = (i, pos, seekMs) => {
-  if (!song.playing() || destroyedBullets.has(i) || !isCursorWithin(pos.x, pos.y, BULLET_RADIUS_RATIO)) return;
+/** Beat at which each trigger the render loop has not run yet removes a bullet. */
+const pendingRemovals = (beats) => {
+  const removals = [];
+  for (let i = currentTriggerIndex; i < pattern.triggers.length && pattern.triggers[i].beat <= beats; i++) {
+    const { value, num, beat } = pattern.triggers[i];
+    if (value == 0 || value == 1) removals.push({ num: value == 0 ? num : null, beat });
+  }
+  return removals;
+};
+
+/** Judge the bullets the cursor touched since the last call, up to a performance.now() time and its song position. */
+const sweepBullets = (time, songMs) => {
+  if (!song.playing()) {
+    cursorSweep.reset();
+    return;
+  }
+  const path = cursorSweep.advance(time, songMs, { x: mouseX, y: mouseY });
+  if (!path) return;
+
+  const { fromMs, points } = path;
+  const fromBeats = calcBeats(fromMs + visualSync);
+  const toBeats = calcBeats(songMs + visualSync);
+  const span = toBeats - fromBeats;
+  const removals = pendingRemovals(toBeats);
+  const radius = 200 * BULLET_RADIUS_RATIO;
+  const aspect = canvasOH / canvasOW;
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const minX = Math.min(...xs) - radius;
+  const maxX = Math.max(...xs) + radius;
+  const minY = Math.min(...ys) - radius / aspect;
+  const maxY = Math.max(...ys) + radius / aspect;
+
+  const hits = [];
+  const end = upperBound(pattern.bullets, toBeats);
+  for (let i = lowerBound(pattern.bullets, toBeats - 32); i < end; i++) {
+    if (destroyedBullets.has(i)) continue;
+    const target = pattern.bullets[i];
+    const startBeat = Math.max(fromBeats, target.beat);
+    let endBeat = toBeats;
+    for (const { num, beat } of removals)
+      if (num == null ? target.beat <= beat : num == i) endBeat = Math.min(endBeat, beat);
+    if (span > 0 && startBeat > endBeat) continue;
+
+    const from = Updater.bulletPos(target, startBeat, timing);
+    const to = Updater.bulletPos(target, endBeat, timing);
+    if (Math.max(from.x, to.x) < minX || Math.min(from.x, to.x) > maxX) continue;
+    if (Math.max(from.y, to.y) < minY || Math.min(from.y, to.y) > maxY) continue;
+
+    const u0 = span > 0 ? (startBeat - fromBeats) / span : 0;
+    const u1 = span > 0 ? (endBeat - fromBeats) / span : 1;
+    const hit = firstHit(points, { u0, u1, from, to }, radius, aspect);
+    if (hit) hits.push({ i, ...hit });
+  }
+  hits.sort((a, b) => a.u - b.u);
+  for (const hit of hits) hitBullet(hit.i, hit.bullet, hit.cursor, fromMs + (songMs - fromMs) * hit.u);
+};
+
+const hitBullet = (i, pos, cursor, songMs) => {
   bullet++;
-  missPoint.push(seekMs);
+  missPoint.push(songMs + visualSync);
   combo = 0;
   medalCheck(medal);
   destroyParticles.push(...Factory.createExplosions(pos.x, pos.y));
   destroyedBullets.add(i);
   showOverlay();
-  logEvent("bullet", i);
+  logEvent("bullet", i, "", "", songMs, cursor);
   keyInput.push({ judge: "Bullet", key: "-", time: Date.now() });
 };
 
@@ -1137,8 +1211,10 @@ const compClicked = (event, isTyped, key, isWheel, label = keyLabel(key, isWheel
   if (key && !isWheel) mouseClicked = key;
   else if (!isWheel) mouseClicked = true;
   mouseClickedMs = Date.now();
-  const seekMs = seekAtInput(event);
+  const time = inputTime(event);
+  const seekMs = seekAt(time);
   const beats = calcBeats(seekMs);
+  sweepBullets(time, seekMs);
   const i = song.playing() ? noteUnderCursor(beats, isWheel) : -1;
   if (i >= 0) {
     if (isWheel && pattern.patterns[i].direction != key) return;
@@ -1448,6 +1524,7 @@ const retry = () => {
   setTimeout(() => {
     Draw.initialize();
     song.stop();
+    cursorSweep.reset();
     pattern = structuredClone(patternBackup);
     timing = new Timing(pattern);
     speed = pattern.information.speed;
@@ -1579,8 +1656,10 @@ const medalCheck = (n) => {
 };
 
 const checkHoldNote = (key, label = key, event = null) => {
-  const seekMs = event ? seekAtInput(event) : song.seek() * 1000;
+  const time = event ? inputTime(event) : performance.now();
+  const seekMs = seekAt(time);
   const beats = calcBeats(seekMs);
+  if (!auto) sweepBullets(time, seekMs);
   if (song.playing()) logEvent("up", -1, "", pressingKeys.get(key) ?? label, seekMs);
   mouseClicked = false;
   mouseClickedMs = Date.now();
