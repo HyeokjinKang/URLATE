@@ -1465,7 +1465,6 @@ const cntRender = () => {
           {
             ...pos,
             location: pattern.bullets[i].location,
-            direction: pattern.bullets[i].direction,
             debugIndex: i,
           },
           {

@@ -2,11 +2,14 @@
  * patternTween.js
  * Editor only: eases edited pattern elements from their previous values to the new ones.
  */
-import { easeOutCubic } from "./utils.js";
+import { easeInQuad, easeOutCubic, isOffscreen } from "./utils.js";
 import { Timing } from "./pattern.js";
 import Updater from "./updater.js";
 
 const DURATION = 200;
+const SIDE_DURATION = 400;
+
+const OUTSIDE_X = 110;
 
 const ELEMENT_KEYS = ["patterns", "bullets", "triggers"];
 
@@ -81,7 +84,7 @@ export default class PatternTween {
           const value = valueOf(shown, name);
           if (isTweenable(value, valueOf(element, name))) from[name] = value;
         }
-        this.tweens.set(id, { from, startedAt: now });
+        this.tweens.set(id, { from, startedAt: now, duration: "side" in from ? SIDE_DURATION : DURATION });
       }
     }
   }
@@ -95,11 +98,14 @@ export default class PatternTween {
    */
   shown(key, element, now = performance.now()) {
     const tween = this.tweens.get(this.ids.get(element));
-    if (!tween || now - tween.startedAt >= DURATION) return element;
-    const ratio = easeOutCubic(Math.max(now - tween.startedAt, 0) / DURATION);
+    if (!tween || now - tween.startedAt >= tween.duration) return element;
+    const elapsed = Math.max(now - tween.startedAt, 0);
+    const eased = easeOutCubic(Math.min(elapsed / DURATION, 1));
     const result = { ...element };
     for (const name of TWEEN_KEYS[key]) {
-      if (name in tween.from) result[name] = mix(tween.from[name], valueOf(element, name), ratio);
+      if (!(name in tween.from)) continue;
+      const ratio = name == "side" ? elapsed / SIDE_DURATION : eased;
+      result[name] = mix(tween.from[name], valueOf(element, name), ratio);
     }
     return result;
   }
@@ -113,8 +119,8 @@ export default class PatternTween {
    */
   view(pattern, timing) {
     const now = performance.now();
-    for (const [id, { startedAt }] of this.tweens) {
-      if (now - startedAt >= DURATION) this.tweens.delete(id);
+    for (const [id, { startedAt, duration }] of this.tweens) {
+      if (now - startedAt >= duration) this.tweens.delete(id);
     }
     const view = {
       isMoving: this.tweens.size > 0,
@@ -135,20 +141,23 @@ export default class PatternTween {
   }
 
   /**
-   * Position of a bullet from a view, crossing the screen while its side changes.
+   * Position of a bullet from a view. While its side changes, it leaves through the edge
+   * of the old side and then enters from the edge of the new one.
    * @param {object} bullet
    * @param {number} beat
    * @param {Timing} timing
-   * @returns {{x: number, y: number, angle: number}}
+   * @returns {{x: number, y: number, angle: number, direction: string}}
    */
   static bulletPos(bullet, beat, timing) {
-    if (bullet.side === undefined) return Updater.bulletPos(bullet, beat, timing);
-    const left = Updater.bulletPos({ ...bullet, direction: "L" }, beat, timing);
-    const right = Updater.bulletPos({ ...bullet, direction: "R" }, beat, timing);
-    return {
-      x: mix(left.x, right.x, bullet.side),
-      y: mix(left.y, right.y, bullet.side),
-      angle: mix(left.angle, right.angle, bullet.side),
-    };
+    if (bullet.side === undefined) {
+      return { ...Updater.bulletPos(bullet, beat, timing), direction: bullet.direction };
+    }
+    const direction = bullet.side < 0.5 ? "L" : "R";
+    const pos = Updater.bulletPos({ ...bullet, direction }, beat, timing);
+    if (isOffscreen(pos.x, pos.y)) return { ...pos, direction };
+    const hidden = 1 - Math.abs(bullet.side - 0.5) * 2;
+    const isLeaving = direction != bullet.direction;
+    const ratio = isLeaving ? easeInQuad(hidden) : 1 - easeOutCubic(1 - hidden);
+    return { ...pos, x: mix(pos.x, direction == "L" ? -OUTSIDE_X : OUTSIDE_X, ratio), direction };
   }
 }
