@@ -146,6 +146,25 @@ export class Timing {
     return this.speeds[i].area + areaIn(this.speeds[i], beat);
   }
 
+  /**
+   * Beats between two beats, both excluded, where the bullet speed jumps or a gradual change starts or ends.
+   * @param {number} fromBeat
+   * @param {number} toBeat
+   * @returns {number[]}
+   */
+  speedChanges(fromBeat, toBeat) {
+    const beats = [];
+    for (let i = Math.max(lastAtOrBefore(this.speeds, "beat", fromBeat), 0); i < this.speeds.length; i++) {
+      const { beat, duration } = this.speeds[i];
+      if (beat >= toBeat) break;
+      if (beat > fromBeat) beats.push(beat);
+      const end = beat + duration;
+      const next = this.speeds[i + 1]?.beat ?? Infinity;
+      if (duration > 0 && end > fromBeat && end < Math.min(toBeat, next)) beats.push(end);
+    }
+    return beats;
+  }
+
   distance(fromBeat, toBeat) {
     return this.areaAt(toBeat) - this.areaAt(fromBeat);
   }

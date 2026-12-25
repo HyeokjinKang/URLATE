@@ -1122,6 +1122,9 @@ const noteUnderCursor = (beats, isWheel) => {
   return -1;
 };
 
+/** Faster bullets are teleporting, in screen percent per second of song time, and hit nothing on the way. */
+const TELEPORT_SPEED = 1000;
+
 /** Beat at which each trigger the render loop has not run yet removes a bullet. */
 const pendingRemovals = (beats) => {
   const removals = [];
@@ -1145,6 +1148,7 @@ const sweepBullets = (time, songMs) => {
   const fromBeats = calcBeats(fromMs + visualSync);
   const toBeats = calcBeats(songMs + visualSync);
   const span = toBeats - fromBeats;
+  const cuts = [fromBeats, ...timing.speedChanges(fromBeats, toBeats), toBeats];
   const removals = pendingRemovals(toBeats);
   const radius = 200 * BULLET_RADIUS_RATIO;
   const aspect = canvasOH / canvasOW;
@@ -1160,21 +1164,31 @@ const sweepBullets = (time, songMs) => {
   for (let i = lowerBound(pattern.bullets, toBeats - 32); i < end; i++) {
     if (destroyedBullets.has(i)) continue;
     const target = pattern.bullets[i];
-    const startBeat = Math.max(fromBeats, target.beat);
-    let endBeat = toBeats;
-    for (const { num, beat } of removals)
-      if (num == null ? target.beat <= beat : num == i) endBeat = Math.min(endBeat, beat);
-    if (span > 0 && startBeat > endBeat) continue;
+    let removedBeat = Infinity;
+    for (const { num, beat } of removals) {
+      if (num == null ? target.beat <= beat : num == i) removedBeat = Math.min(removedBeat, beat);
+    }
 
-    const from = Updater.bulletPos(target, startBeat, timing);
-    const to = Updater.bulletPos(target, endBeat, timing);
-    if (Math.max(from.x, to.x) < minX || Math.min(from.x, to.x) > maxX) continue;
-    if (Math.max(from.y, to.y) < minY || Math.min(from.y, to.y) > maxY) continue;
+    for (let j = 1; j < cuts.length; j++) {
+      const startBeat = Math.max(cuts[j - 1], target.beat);
+      const endBeat = Math.min(cuts[j], removedBeat);
+      if (span > 0 && startBeat > endBeat) continue;
 
-    const u0 = span > 0 ? (startBeat - fromBeats) / span : 0;
-    const u1 = span > 0 ? (endBeat - fromBeats) / span : 1;
-    const hit = firstHit(points, { u0, u1, from, to }, radius, aspect);
-    if (hit) hits.push({ i, ...hit });
+      const from = Updater.bulletPos(target, startBeat, timing);
+      const to = Updater.bulletPos(target, endBeat, timing);
+      if (Math.max(from.x, to.x) < minX || Math.min(from.x, to.x) > maxX) continue;
+      if (Math.max(from.y, to.y) < minY || Math.min(from.y, to.y) > maxY) continue;
+
+      const u0 = span > 0 ? (startBeat - fromBeats) / span : 0;
+      const u1 = span > 0 ? (endBeat - fromBeats) / span : 1;
+      const seconds = Math.abs((songMs - fromMs) * (u1 - u0)) / 1000;
+      if (Math.hypot(to.x - from.x, to.y - from.y) > TELEPORT_SPEED * seconds) continue;
+
+      const hit = firstHit(points, { u0, u1, from, to }, radius, aspect);
+      if (!hit) continue;
+      hits.push({ i, ...hit });
+      break;
+    }
   }
   hits.sort((a, b) => a.u - b.u);
   for (const hit of hits) hitBullet(hit.i, hit.bullet, hit.cursor, fromMs + (songMs - fromMs) * hit.u);
