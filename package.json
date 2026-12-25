@@ -38,7 +38,7 @@
     "cookie-parser": "^1.4.7",
     "ejs": "^3.1.10",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.5",
+    "express-rate-limit": "^8.7.6",
     "i18n": "^0.15.4",
     "signale": "^1.4.0"
   },
@@ -48,17 +48,17 @@
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/i18n": "^0.13.12",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "@types/signale": "^1.4.7",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
-    "globals": "^17.15.0",
-    "prettier": "^3.10.2",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
     "prettier-plugin-ejs": "^1.0.4",
     "supervisor": "^0.12.0",
     "terser": "^5.51.4",
     "tsc-watch": "^7.2.1",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.77.0"
   }
 }
