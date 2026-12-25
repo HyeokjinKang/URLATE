@@ -2,12 +2,17 @@
  * patternTween.js
  * Editor only: eases edited pattern elements from their previous values to the new ones.
  */
-import { easeOutQuart, isOffscreen } from "./utils.js";
+import { easeInQuad, easeOutCubic, easeOutQuart, isOffscreen } from "./utils.js";
 import { Timing } from "./pattern.js";
 import Updater from "./updater.js";
 
-const DURATION = 300;
 const SIDE_DURATION = 400;
+
+const MOTIONS = {
+  patterns: { duration: 300, ease: easeOutQuart },
+  bullets: { duration: 200, ease: easeOutCubic },
+  triggers: { duration: 300, ease: easeOutQuart },
+};
 
 const OUTSIDE_X = 110;
 
@@ -84,7 +89,7 @@ export default class PatternTween {
           const value = valueOf(shown, name);
           if (isTweenable(value, valueOf(element, name))) from[name] = value;
         }
-        this.tweens.set(id, { from, startedAt: now, duration: "side" in from ? SIDE_DURATION : DURATION });
+        this.tweens.set(id, { from, startedAt: now, duration: "side" in from ? SIDE_DURATION : MOTIONS[key].duration });
       }
     }
   }
@@ -100,10 +105,12 @@ export default class PatternTween {
     const tween = this.tweens.get(this.ids.get(element));
     if (!tween || now - tween.startedAt >= tween.duration) return element;
     const elapsed = Math.max(now - tween.startedAt, 0);
+    const { duration, ease } = MOTIONS[key];
+    const eased = ease(Math.min(elapsed / duration, 1));
     const result = { ...element };
     for (const name of TWEEN_KEYS[key]) {
       if (!(name in tween.from)) continue;
-      const ratio = easeOutQuart(Math.min(elapsed / (name == "side" ? SIDE_DURATION : DURATION), 1));
+      const ratio = name == "side" ? elapsed / SIDE_DURATION : eased;
       result[name] = mix(tween.from[name], valueOf(element, name), ratio);
     }
     return result;
@@ -155,6 +162,8 @@ export default class PatternTween {
     const pos = Updater.bulletPos({ ...bullet, direction }, beat, timing);
     if (isOffscreen(pos.x, pos.y)) return { ...pos, direction };
     const hidden = 1 - Math.abs(bullet.side - 0.5) * 2;
-    return { ...pos, x: mix(pos.x, direction == "L" ? -OUTSIDE_X : OUTSIDE_X, hidden), direction };
+    const isLeaving = direction != bullet.direction;
+    const ratio = isLeaving ? easeInQuad(hidden) : 1 - easeOutCubic(1 - hidden);
+    return { ...pos, x: mix(pos.x, direction == "L" ? -OUTSIDE_X : OUTSIDE_X, ratio), direction };
   }
 }
