@@ -1964,10 +1964,13 @@ input[type="number"] {
   z-index: 200;
   pointer-events: none;
   opacity: 0;
-  mix-blend-mode: difference;
   position: fixed;
   right: 2vw;
   bottom: 3vh;
+}
+
+#loadingCircle.anim {
+  mix-blend-mode: difference;
 }
 
 .introContainer {
