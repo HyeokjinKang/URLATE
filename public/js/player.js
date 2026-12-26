@@ -1734,6 +1734,7 @@ window.addEventListener("blur", () => {
 });
 
 document.addEventListener("pointerlockchange", () => {
+  document.body.classList.toggle("pointerLocked", isPointerLocked());
   if (isPointerLocked()) {
     if (!isStarted) startGame();
     return;
