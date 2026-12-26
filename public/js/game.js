@@ -63,6 +63,7 @@ let visualizerLastTime = 0;
 let canvas = document.getElementById("renderer");
 let ctx = canvas.getContext("2d");
 let loaded = 0;
+const LOAD_STEPS = 3;
 let paceLoaded = 0;
 let songSelection = -1;
 let difficultySelection = 0;
@@ -243,13 +244,7 @@ const settingApply = () => {
     autoplay: false,
     loop: true,
     volume: 0,
-    onload: () => {
-      loaded++;
-      if (loaded == 4) {
-        loaded = -1;
-        gameLoaded();
-      }
-    },
+    preload: false,
   });
   themeSong = new Howl({
     src: [`${cdn}/tracks/${settings.sound.res}/urlate.ogg`],
@@ -259,16 +254,11 @@ const settingApply = () => {
     loop: true,
     onload: () => {
       loaded++;
-      if (loaded == 4) {
+      if (loaded == LOAD_STEPS) {
         loaded = -1;
         gameLoaded();
       }
     },
-  });
-  profileSong._sounds.forEach((s) => {
-    if (s._node) {
-      s._node.preservesPitch = false;
-    }
   });
   themeSong._sounds.forEach((s) => {
     if (s._node) {
@@ -478,7 +468,7 @@ const intro2skip = () => {
       intro2container.style.display = "none";
       loaded++;
       setTimeout(() => {
-        if (loaded == 4) {
+        if (loaded == LOAD_STEPS) {
           loaded = -1;
           gameLoaded();
         }
@@ -526,6 +516,13 @@ document.addEventListener("DOMContentLoaded", () => {
       console.error(error);
     });
 
+  const preferencesReady = hydrateSelectPreferences();
+  const tracksRequest = fetch(`${api}/tracks`, {
+    method: "GET",
+    credentials: "include",
+  }).then((res) => res.json());
+  tracksRequest.catch(() => {});
+
   fetch(`${api}/user`, {
     method: "GET",
     credentials: "include",
@@ -551,13 +548,9 @@ document.addEventListener("DOMContentLoaded", () => {
           skinSelector.appendChild(option);
         }
         settingApply();
-        await hydrateSelectPreferences();
+        await preferencesReady;
         restoreMods();
-        fetch(`${api}/tracks`, {
-          method: "GET",
-          credentials: "include",
-        })
-          .then((res) => res.json())
+        tracksRequest
           .then((data) => {
             if (data.result == "success") {
               tracks = data.tracks;
@@ -750,7 +743,7 @@ const loadTrackRecords = () => {
       });
       if (iniMode != -1) {
         loaded++;
-        if (loaded == 4) {
+        if (loaded == LOAD_STEPS) {
           loaded = -1;
           gameLoaded();
         }
@@ -979,7 +972,7 @@ const gameLoaded = () => {
   } else if (display == 0 && songSelection == -1) {
     themeSong.play();
   }
-  profileSong.play();
+  loadProfileSong();
   document.getElementById("menuContainer").style.display = "flex";
   document.getElementById("loadingContainer").classList.add("fadeOutAnim");
   setTimeout(() => {
@@ -1042,14 +1035,43 @@ Pace.on("done", () => {
     loaded++;
     paceLoaded++;
   }
-  if (loaded == 4) {
+  if (loaded == LOAD_STEPS) {
     loaded = -1;
     gameLoaded();
   }
 });
 
+const loadProfileSong = () => {
+  profileSong.once("load", () => {
+    if (display == 15 || display == 16) startProfileSong();
+    else profileSong.play();
+  });
+  profileSong.load();
+  profileSong._sounds.forEach((s) => {
+    if (s._node) {
+      s._node.preservesPitch = false;
+    }
+  });
+};
+
+const fadeInProfileSong = () => {
+  if (themeSong.playing()) profileSong.seek(Math.max(0, themeSong.seek() - 1.4) * fastRate);
+  profileSong.fade(0, 1, 300);
+  fadeRate(profileSong, fastRate, 1, 300, Date.now());
+};
+
+const startProfileSong = () => {
+  if (profileSong.playing()) {
+    fadeInProfileSong();
+    return;
+  }
+  profileSong.once("play", () => {
+    if (display == 15 || display == 16) fadeInProfileSong();
+  });
+  profileSong.play();
+};
+
 const playProfileSong = () => {
-  if (!profileSong.playing()) profileSong.play();
   if (!themeSong.playing()) {
     const selSong = getSong(songSelection);
     if (selSong) {
@@ -1057,12 +1079,10 @@ const playProfileSong = () => {
       fadeRate(selSong, 1, slowRate, 300, Date.now());
     }
   } else {
-    profileSong.seek(Math.max(0, themeSong.seek() - 1.4) * fastRate);
     themeSong.fade(1, 0, 300);
     fadeRate(themeSong, 1, slowRate, 300, Date.now());
   }
-  profileSong.fade(0, 1, 300);
-  fadeRate(profileSong, fastRate, 1, 300, Date.now());
+  if (profileSong.state() == "loaded") startProfileSong();
 };
 
 const stopProfileSong = () => {
@@ -1077,6 +1097,7 @@ const stopProfileSong = () => {
     themeSong.fade(0, 1, 300);
     fadeRate(themeSong, slowRate, 1, 300, Date.now());
   }
+  if (profileSong.state() != "loaded") return;
   profileSong.fade(1, 0, 300);
   fadeRate(profileSong, 1, fastRate, 300, Date.now());
 };
