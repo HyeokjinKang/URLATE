@@ -217,10 +217,6 @@ body.pointerLocked #volumeOverlay {
   font-weight: 800;
 }
 
-#loadingLite {
-  font-weight: 400;
-}
-
 #authorContainer {
   display: flex;
   flex-direction: row;
