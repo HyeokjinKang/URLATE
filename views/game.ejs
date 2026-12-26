@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="/css/game.css" />
     <link rel="stylesheet" href="/css/cursors.css" />
     <link rel="shortcut icon" href="/images/favicon.ico" />
+    <link rel="modulepreload" href="/modules/backdrop.js" />
     <link rel="modulepreload" href="/modules/settings.js" />
     <link rel="modulepreload" href="/modules/utils.js" />
     <script data-pace-options='{ "eventLag": false }' src="/lib/pace.min.js"></script>
@@ -134,9 +135,8 @@
       </div>
     </div>
     <div id="selectContainer" class="containers metropolis">
-      <div id="selectBackground"></div>
+      <canvas id="renderer"></canvas>
       <div id="selectInnerContainer">
-        <div id="visualizer"><canvas id="renderer"></canvas></div>
         <img
           src="/images/icons/xmark-circle-ffffff.svg"
           class="icon clickable closeBtn"

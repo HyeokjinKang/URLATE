@@ -44,6 +44,7 @@ const profileNameContainer = document.getElementById("profileNameContainer");
 const slowRate = 110 / 174;
 const fastRate = 174 / 110;
 
+import { createBackdrop } from "../modules/backdrop.js";
 import { saveSettings, createVolumeControl } from "../modules/settings.js";
 import { escapeHtml, safeUrl, HIT_SOUNDS, hitSoundSrc, holdTickSoundSrc } from "../modules/utils.js";
 
@@ -60,8 +61,9 @@ let visualizerFrame = null;
 let visualizerLevels = new Float32Array(0);
 let visualizerBins = new Float32Array(0);
 let visualizerLastTime = 0;
-let canvas = document.getElementById("renderer");
-let ctx = canvas.getContext("2d");
+const canvas = document.getElementById("renderer");
+const backdrop = createBackdrop(canvas);
+const ctx = backdrop.ctx;
 let loaded = 0;
 const LOAD_STEPS = 3;
 let paceLoaded = 0;
@@ -169,8 +171,7 @@ const loadChart = () => {
 
 const initialize = () => {
   const canvasRes = settings.display ? settings.display.canvasRes / 100 : 1;
-  canvas.width = window.innerWidth * canvasRes;
-  canvas.height = window.innerHeight * canvasRes;
+  backdrop.resize(window.innerWidth * canvasRes, window.innerHeight * canvasRes);
 };
 
 const sliderFill = (slider) => {
@@ -275,6 +276,7 @@ const VISUALIZER_GAMMA = 2;
 const VISUALIZER_RELEASE_MS = 120;
 const VISUALIZER_HEIGHT_RATIO = 1 / 4;
 const VISUALIZER_BAR_COUNT = 178;
+const VISUALIZER_BAR_OPACITY = 0.1236;
 const VISUALIZER_WINDOW_SEC = 2048 / 48000;
 const VISUALIZER_FRAME_MS = 1000 / 30;
 // requestAnimationFrame timestamps jitter around the refresh interval.
@@ -296,17 +298,20 @@ const syncVisualizerRange = (volume) => {
 };
 
 const animationLooper = (time) => {
-  if (display != 1 && display != 6) {
+  if (display != 1 && display != 6 && !backdrop.leaving) {
     visualizerFrame = null;
     return;
   }
-  if (time - visualizerLastTime < VISUALIZER_FRAME_MS - VISUALIZER_FRAME_TOLERANCE_MS) {
+  if (!backdrop.animating && time - visualizerLastTime < VISUALIZER_FRAME_MS - VISUALIZER_FRAME_TOLERANCE_MS) {
     visualizerFrame = requestAnimationFrame(animationLooper);
     return;
   }
   const wWidth = canvas.width;
   const wHeight = canvas.height;
-  ctx.clearRect(0, 0, wWidth, wHeight);
+  const barCount = VISUALIZER_BAR_COUNT;
+  const barMaxHeight = wHeight * VISUALIZER_HEIGHT_RATIO;
+  const barWidth = wWidth / barCount;
+  const barOpacity = backdrop.draw(time, barMaxHeight + barWidth);
   const decay = Math.exp(-(time - visualizerLastTime) / VISUALIZER_RELEASE_MS);
   visualizerLastTime = time;
   const volume = Howler.volume();
@@ -314,10 +319,7 @@ const animationLooper = (time) => {
     syncVisualizerRange(volume);
     analyser.getByteFrequencyData(dataArray);
 
-    const barCount = VISUALIZER_BAR_COUNT;
-    const barMaxHeight = wHeight * VISUALIZER_HEIGHT_RATIO;
-    const barWidth = wWidth / barCount;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.412)";
+    ctx.strokeStyle = `rgba(255, 255, 255, ${VISUALIZER_BAR_OPACITY * barOpacity})`;
     ctx.lineWidth = barWidth / 2;
     ctx.lineCap = "round";
 
@@ -814,7 +816,8 @@ const songSelected = (n) => {
     } else {
       display = 0;
       document.getElementById("selectInnerContainer").classList.add("fadeOut");
-      document.getElementById("selectBackground").classList.add("fadeOut");
+      backdrop.leave();
+      startVisualizer();
       clearTimeout(songPlayTimeout);
       getSong(songSelection)?.fade(1, 0, 2000);
       localStorage.rate = rate;
@@ -876,8 +879,7 @@ const songSelected = (n) => {
   for (let i = 0; i <= 2; i++) {
     document.getElementsByClassName("difficultyNumber")[i].textContent = JSON.parse(tracks[n].difficulty)[i];
   }
-  document.getElementById("selectBackground").style.backgroundImage =
-    `url("${cdn}/albums/${settings.display.albumRes}/${tracks[n].fileName}.webp")`;
+  backdrop.show(`${cdn}/albums/${settings.display.albumRes}/${tracks[n].fileName}.webp`);
   setTimeout(
     () => {
       const selectedElement = document.getElementsByClassName("songSelectionContainer")[n];
