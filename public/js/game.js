@@ -280,6 +280,9 @@ const VISUALIZER_RELEASE_MS = 120;
 const VISUALIZER_HEIGHT_RATIO = 1 / 4;
 const VISUALIZER_BAR_COUNT = 178;
 const VISUALIZER_WINDOW_SEC = 2048 / 48000;
+const VISUALIZER_FRAME_MS = 1000 / 30;
+// requestAnimationFrame timestamps jitter around the refresh interval.
+const VISUALIZER_FRAME_TOLERANCE_MS = 2;
 
 // The analyser taps Howler.masterGain, so its input is already scaled by the volume.
 const syncVisualizerRange = (volume) => {
@@ -299,6 +302,10 @@ const syncVisualizerRange = (volume) => {
 const animationLooper = (time) => {
   if (display != 1 && display != 6) {
     visualizerFrame = null;
+    return;
+  }
+  if (time - visualizerLastTime < VISUALIZER_FRAME_MS - VISUALIZER_FRAME_TOLERANCE_MS) {
+    visualizerFrame = requestAnimationFrame(animationLooper);
     return;
   }
   const wWidth = canvas.width;
