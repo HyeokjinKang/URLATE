@@ -136,6 +136,12 @@ let offsetSong = new Howl({
 });
 
 let songPlayTimeout;
+
+const SELECT_SETTLE_MS = 200;
+const trackInfos = new Map();
+let lastSelectTime = -Infinity;
+let selectRequestTimeout;
+
 let chartVar;
 let chartLib = null;
 
@@ -778,6 +784,34 @@ const sortSelected = (n, isInitializing) => {
   selectedElement.scrollIntoView({ behavior: "smooth", block: "nearest" });
 };
 
+const applyTrackInfo = (track) => {
+  const info = trackInfos.get(track.fileName);
+  difficulties = JSON.parse(track.difficulty);
+  bulletDensities = JSON.parse(info.bullet_density);
+  noteDensities = JSON.parse(info.note_density);
+  speeds = JSON.parse(info.speed);
+  bpm = info.bpm;
+  updateDetails(songSelection);
+};
+
+const loadSelectedTrack = () => {
+  const track = tracks[songSelection];
+  updateRanks();
+  if (trackInfos.has(track.fileName)) return;
+  fetch(`${api}/trackInfo/${track.fileName}`, {
+    method: "GET",
+    credentials: "include",
+  })
+    .then((res) => res.json())
+    .then((data) => {
+      trackInfos.set(track.fileName, data.info[0]);
+      if (tracks[songSelection] == track) applyTrackInfo(track);
+    })
+    .catch((error) => {
+      console.error(`Failed to load track info.\n${error}`);
+    });
+};
+
 const songSelected = (n) => {
   loadingShow();
   if (songSelection == n) {
@@ -805,6 +839,10 @@ const songSelected = (n) => {
     loadingHide();
     return;
   }
+  const track = tracks[n];
+  const now = performance.now();
+  const settled = now - lastSelectTime > SELECT_SETTLE_MS;
+  lastSelectTime = now;
   if (!(songSelection == -1 && tracks[n].name == "URLATE Theme")) {
     document.getElementById("songNameText").textContent =
       settings.general.detailLang == "original" ? tracks[n].originalName : tracks[n].name;
@@ -815,16 +853,19 @@ const songSelected = (n) => {
       }, 500);
     }
     songs.forEach((s) => s.stop());
-    const targetSong = getSong(n);
+    if (settled) getSong(n);
     clearTimeout(songPlayTimeout);
     songPlayTimeout = setTimeout(() => {
+      const targetSong = getSong(tracks.indexOf(track));
       if (!targetSong) return;
       if (targetSong.state() === "loaded") {
         targetSong.play();
       } else {
-        targetSong.once("load", () => targetSong.play());
+        targetSong.once("load", () => {
+          if (tracks[songSelection] == track) targetSong.play();
+        });
       }
-    }, 200);
+    }, SELECT_SETTLE_MS);
   }
   if (document.getElementsByClassName("songSelected")[0]) {
     document.getElementsByClassName("songSelected")[0].classList.remove("songSelected");
@@ -856,27 +897,12 @@ const songSelected = (n) => {
     },
     songSelection != -1 ? 0 : 200,
   );
-  const track = tracks[n];
-  fetch(`${api}/trackInfo/${track.fileName}`, {
-    method: "GET",
-    credentials: "include",
-  })
-    .then((res) => res.json())
-    .then((data) => {
-      if (tracks[songSelection] != track) return;
-      data = data.info[0];
-      difficulties = JSON.parse(track.difficulty);
-      bulletDensities = JSON.parse(data.bullet_density);
-      noteDensities = JSON.parse(data.note_density);
-      speeds = JSON.parse(data.speed);
-      bpm = data.bpm;
-      updateDetails(songSelection);
-    })
-    .catch((error) => {
-      console.error(`Failed to load track info.\n${error}`);
-    });
   songSelection = n;
-  updateRanks();
+  ranksRequest++;
+  clearTimeout(selectRequestTimeout);
+  if (trackInfos.has(track.fileName)) applyTrackInfo(track);
+  if (settled) loadSelectedTrack();
+  else selectRequestTimeout = setTimeout(loadSelectedTrack, SELECT_SETTLE_MS);
 };
 
 const textDisabled = () => {
