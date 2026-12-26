@@ -80,6 +80,14 @@ body {
   transition-duration: 1s;
 }
 
+#volumeOverlay {
+  cursor: var(--cursor-default);
+}
+
+body.pointerLocked #volumeOverlay {
+  z-index: -1;
+}
+
 #canvasBackground {
   cursor: none;
   position: fixed;
