@@ -12,9 +12,6 @@
 [![X (formerly Twitter) Follow](https://img.shields.io/twitter/follow/URLATE_)](https://twitter.com/URLATE_)
 ![Badge](https://hitscounter.dev/api/hit?url=https%3A%2F%2Fgithub.com%2FHyeokjinKang%2FURLATE&label=Visitors&icon=people-fill&color=%23198754&message=&style=social&tz=Japan)
 
-> [!note]
-> The game itself is complete as of 1.0.0, but its patterns are still in the works: 21 of the planned 78 are playable so far.
-
 URLATE is an open-source rhythm game built with web technologies.  
 It runs in Firefox and Blink-based browsers such as Chrome, Edge, and Opera. Safari and phones are not supported.
 
