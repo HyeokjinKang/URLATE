@@ -12,11 +12,8 @@
 [![X (formerly Twitter) Follow](https://img.shields.io/twitter/follow/URLATE_)](https://twitter.com/URLATE_)
 ![Badge](https://hitscounter.dev/api/hit?url=https%3A%2F%2Fgithub.com%2FHyeokjinKang%2FURLATE&label=Visitors&icon=people-fill&color=%23198754&message=&style=social&tz=Japan)
 
-> [!warning]
-> This project is still under development, and the contents below are subject to change at any time.
-
 URLATE is an open-source rhythm game built with web technologies.  
-It does not support Safari, but it is compatible with Firefox and Blink based browsers such as Chrome, Edge, and Opera.
+It runs in Firefox and Blink-based browsers such as Chrome, Edge, and Opera. Safari and phones are not supported.
 
 This repository is based on [URLATE-v3-frontend](https://github.com/Team-Croissant/URLATE-v3-frontend), and is a new version of URLATE with a new UI and new features.  
 If you need to refer to the past commit history, please refer to the repository above.
@@ -57,7 +54,7 @@ There's a development version of URLATE at [dev.urlate.coupy.dev](https://dev.ur
 
 ### Gameplay
 
-![Gameplay](.github/images/gameplay.webp)
+https://github.com/user-attachments/assets/10ed84e9-fbcc-474e-9621-881227635432
 
 ### Result
 
@@ -103,6 +100,6 @@ Tumblbug supporters will be rewarded with a special badge in the game.
 
 ## Support
 
-[!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/yellow_img.png)](https://www.buymeacoffee.com/coupy)
+<a href="https://www.buymeacoffee.com/coupy"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="40"></a>
 
 [![](https://img.shields.io/static/v1?label=Sponsor&message=%E2%9D%A4&logo=GitHub&color=%23fe8e86)](https://github.com/sponsors/HyeokjinKang)
