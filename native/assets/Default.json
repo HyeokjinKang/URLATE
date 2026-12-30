@@ -1,0 +1,43 @@
+{
+  "cursor": {
+    "type": "color",
+    "color": "#FFFFFF",
+    "outline": {
+      "width": 3,
+      "type": "gradient",
+      "stops": [
+        { "percentage": 0, "color": "#43DDA6" },
+        { "percentage": 100, "color": "#35B789" }
+      ]
+    }
+  },
+  "note": [
+    {
+      "type": "color",
+      "color": "#D0B060",
+      "indicator": { "width": 3.5, "type": "color", "color": "#D0B060" },
+      "outline": { "width": 3, "type": "color", "color": "#927B44" }
+    },
+    {
+      "type": "color",
+      "color": "#BFA6D9",
+      "indicator": { "width": 3.5, "type": "color", "color": "#BFA6D9" },
+      "outline": { "width": 3, "type": "color", "color": "#9476B5" }
+    },
+    { "type": "color", "color": "#E7877A", "indicator": { "width": 3.5, "type": "color", "color": "#BF685C" } }
+  ],
+  "bullet": { "type": "color", "color": "#FFFFFF" },
+  "judges": {
+    "perfect": {
+      "type": "gradient",
+      "stops": [
+        { "percentage": 0, "color": "#90F482" },
+        { "percentage": 100, "color": "#73AADD" }
+      ]
+    },
+    "great": { "type": "color", "color": "#73DFD2" },
+    "good": { "type": "color", "color": "#CCE97C" },
+    "bad": { "type": "color", "color": "#EDC77D" },
+    "miss": { "type": "color", "color": "#F96C5A" }
+  }
+}

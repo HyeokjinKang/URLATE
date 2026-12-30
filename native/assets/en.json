@@ -1,0 +1,16 @@
+{
+  "auto_medal": "Auto play is not recorded.",
+  "confirm_exit": "Do you want to quit URLATE?",
+  "editor_browser": "The editor opens in the web version.",
+  "exit": "Quit",
+  "fullscreen": "Full screen",
+  "loading_failed": "Could not load. Please check your internet connection.",
+  "local_record": "Records saved on this PC",
+  "no": "No",
+  "ok": "OK",
+  "raw_input_hint": "*Skips mouse acceleration and the Windows pointer speed.",
+  "record_failed": "Could not save the record.",
+  "retry_loading": "Try again",
+  "window": "Window",
+  "yes": "Yes"
+}

@@ -1,0 +1,16 @@
+{
+  "auto_medal": "오토 플레이는 기록되지 않습니다.",
+  "confirm_exit": "URLATE를 종료하시겠습니까?",
+  "editor_browser": "에디터는 웹 버전에서 열립니다.",
+  "exit": "종료",
+  "fullscreen": "전체 화면",
+  "loading_failed": "불러오지 못했습니다. 인터넷 연결을 확인해 주세요.",
+  "local_record": "이 PC에 저장된 기록",
+  "no": "아니요",
+  "ok": "확인",
+  "raw_input_hint": "*마우스 가속과 Windows 포인터 속도를 거치지 않습니다.",
+  "record_failed": "기록을 저장하지 못했습니다.",
+  "retry_loading": "다시 시도",
+  "window": "창",
+  "yes": "네"
+}
