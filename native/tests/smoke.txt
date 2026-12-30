@@ -1,0 +1,17 @@
+2500 shot shots/1-warning.png
+3000 click 50 50
+6000 shot shots/2-loading.png
+12000 open select
+18000 shot shots/3-select.png
+18500 open options
+20000 shot shots/4-options.png
+20500 play yeah 0 auto
+28000 shot shots/5-ready.png
+28500 click 50 50
+40000 key Escape
+41000 shot shots/6-paused.png
+41500 key Escape
+50000 shot shots/7-play.png
+155000 shot shots/8-result.png
+155500 report
+156000 quit

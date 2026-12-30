@@ -6,3 +6,8 @@ pnpm-lock.yaml
 *.min.js
 *.min.css
 public/lib/
+
+# Native game
+native/target/
+native/shots/
+native/dist/

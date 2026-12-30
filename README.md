@@ -34,6 +34,8 @@ If you need to refer to the past commit history, please refer to the repository 
 You can play the latest version of URLATE at [urlate.coupy.dev](https://urlate.coupy.dev/).  
 There's a development version of URLATE at [dev.urlate.coupy.dev](https://dev.urlate.coupy.dev/), but it's not recommended to play it because it's not stable, and it may not be playable.
 
+There is also a native Windows version in development. See [native](native/README.md).
+
 ## How to play
 
 [![Tutorial Video](https://img.youtube.com/vi/HD_wtfxZ3Q8/0.jpg)](https://youtu.be/HD_wtfxZ3Q8)
