@@ -1562,6 +1562,15 @@ input[type="number"] {
   justify-content: center;
   margin-right: 1.5vw;
   opacity: 1;
+  transition: opacity 0.2s;
+}
+
+.noPattern .songSelectionInfo {
+  opacity: 0.35;
+}
+
+.songSelected.noPattern .songSelectionInfo {
+  opacity: 0.5;
 }
 
 .songSelectionTitle {

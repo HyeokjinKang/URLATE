@@ -684,9 +684,12 @@ const restoreSortSettings = () => {
   return false;
 };
 
-const showTrackRank = (n) => {
+const hasPattern = (track) => JSON.parse(track.difficulty)[difficultySelection] != 0;
+
+const updateTrackItem = (n) => {
   const rank = trackRecords[n]?.[difficultySelection].rank ?? "rankQ";
   document.getElementsByClassName("ranks")[n].className = `ranks ${rank}`;
+  document.getElementsByClassName("songSelectionContainer")[n].classList.toggle("noPattern", !hasPattern(tracks[n]));
 };
 
 const renderTracks = () => {
@@ -707,7 +710,7 @@ const renderTracks = () => {
   }
 
   selectSongContainer.innerHTML = songList;
-  tracks.forEach((_, i) => showTrackRank(i));
+  tracks.forEach((_, i) => updateTrackItem(i));
 };
 
 const loadTrackRecords = () => {
@@ -741,7 +744,7 @@ const loadTrackRecords = () => {
             }
           }
         }
-        showTrackRank(i);
+        updateTrackItem(i);
       });
       if (iniMode != -1) {
         loaded++;
@@ -811,7 +814,7 @@ const songSelected = (n) => {
   loadingShow();
   if (songSelection == n) {
     //play
-    if (JSON.parse(tracks[songSelection].difficulty)[difficultySelection] == 0) {
+    if (!hasPattern(tracks[songSelection])) {
       alert(notAvailable);
     } else {
       display = 0;
@@ -1748,7 +1751,7 @@ const difficultySelected = (n, isInitializing) => {
   saveSelectPreferences();
   document.getElementsByClassName("difficultySelected")[0].classList.remove("difficultySelected");
   document.getElementsByClassName("difficulty")[n].classList.add("difficultySelected");
-  tracks.forEach((_, i) => showTrackRank(i));
+  tracks.forEach((_, i) => updateTrackItem(i));
   updateDetails(songSelection);
   updateRanks();
   if (localStorage.sort == "2" && !isInitializing) {
