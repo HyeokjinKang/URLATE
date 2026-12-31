@@ -124,7 +124,7 @@
         far: "<%= __('replay_far') %>",
         wall: "<%= __('replay_wall') %>",
         pauses: "<%= __('replay_pauses') %>",
-        error: "<%= __('replay_error') %>",
+        error: <%- JSON.stringify(__('replay_error')) %>,
       };
     </script>
     <script src="/lib/howler.min.js"></script>
