@@ -192,6 +192,7 @@ pub struct App {
     pictures: HashMap<&'static str, Picture>,
     loading_pictures: Receiver<(&'static str, image::RgbaImage)>,
     vsync: bool,
+    costs: Costs,
     /// Song of the menus that should be heard, and the one that is.
     music: Option<String>,
     playing_music: Option<String>,
@@ -323,6 +324,15 @@ impl Dim {
     }
 }
 
+/// Where the time of frames went since the last report.
+#[derive(Default)]
+struct Costs {
+    frames: u32,
+    wait: Duration,
+    draw: Duration,
+    present: Duration,
+}
+
 impl App {
     pub fn new(gpu: Gpu, size: (u32, u32), store: Store, events: Receiver<Event>, ask: Ask, launch: Launch) -> App {
         let mut g = Gfx::new(gpu.renderer());
@@ -360,6 +370,7 @@ impl App {
             pictures: HashMap::new(),
             loading_pictures: decode_pictures(),
             vsync: store.settings.display.vsync,
+            costs: Costs::default(),
             music: None,
             playing_music: None,
             sounds: None,
@@ -399,19 +410,26 @@ impl App {
                 self.vsync = vsync;
                 self.gpu.set_vsync(vsync);
             }
+            let begun = Instant::now();
             if !self.gpu.begin() {
                 self.wait(Instant::now() + IDLE_WAIT);
                 self.tick(Instant::now());
                 continue;
             }
             frame_started = Instant::now();
+            self.costs.wait += frame_started - begun;
             self.wait(frame_started);
             if !self.gpu.begin() {
                 continue;
             }
-            self.frame(Instant::now());
+            let drawn = Instant::now();
+            self.frame(drawn);
             let shot = self.script.as_mut().and_then(|s| s.take_shot());
+            let presented = Instant::now();
             self.gpu.present(&mut self.g.cv, shot.as_deref());
+            self.costs.draw += presented - drawn;
+            self.costs.present += presented.elapsed();
+            self.costs.frames += 1;
         }
         self.end_play();
         self.store.save();
@@ -884,7 +902,7 @@ impl App {
         }
     }
 
-    fn report(&self) {
+    fn report(&mut self) {
         println!(
             "graphics: {}\naudio device: {}\nscreen: {}x{} at {:.0} Hz\npage: {:?}",
             self.gpu.adapter,
@@ -893,6 +911,15 @@ impl App {
             self.g.h,
             self.refresh,
             self.page,
+        );
+        let costs = std::mem::take(&mut self.costs);
+        let average = |cost: Duration| cost.as_secs_f64() * 1000.0 / costs.frames.max(1) as f64;
+        println!(
+            "average of {} frames: wait {:.1} ms, draw {:.1} ms, present {:.1} ms",
+            costs.frames,
+            average(costs.wait),
+            average(costs.draw),
+            average(costs.present),
         );
         self.report_play();
     }

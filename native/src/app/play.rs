@@ -651,9 +651,10 @@ impl App {
         let Some(playing) = &self.play else { return };
         let Some(play) = &playing.play else { return };
         println!(
-            "song: {} {}\nscore: {} combo: {} accuracy: {}% rank: {}\ncounts: {:?}\nframes: {} fps: {} longest frame: {:.1} ms",
+            "song: {} {}\nfinished: {}\nscore: {} combo: {} accuracy: {}% rank: {}\ncounts: {:?}\nframes: {} fps: {} longest frame: {:.1} ms",
             playing.file,
             playing.difficulty,
+            playing.finish.is_some(),
             play.score,
             play.max_combo,
             play.counts.accuracy(),

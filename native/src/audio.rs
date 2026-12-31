@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 pub const SAMPLE_RATE: u32 = 48000;
 const TAP_SIZE: usize = 4096;
 const RETRY: Duration = Duration::from_secs(2);
+const CHECK: Duration = Duration::from_millis(50);
 const SILENT_BUFFER: usize = 480; // 10 ms
 
 pub type Frame = [f32; 2];
@@ -208,6 +209,8 @@ struct Shared {
     beacon: Mutex<Option<Beacon>>,
     tap: Mutex<Tap>,
     broken: AtomicBool,
+    has_device: AtomicBool,
+    closed: AtomicBool,
 }
 
 struct Tap {
@@ -365,9 +368,6 @@ pub struct Audio {
     shared: Arc<Shared>,
     commands: Sender<Command>,
     discarded: Receiver<Arc<Clip>>,
-    mixer: Arc<Mutex<Mixer>>,
-    output: Option<Output>,
-    tried: Instant,
     epoch: Instant,
     current: Option<Current>,
     paused: Option<(Arc<Clip>, f64, bool)>,
@@ -450,6 +450,33 @@ impl Drop for Output {
     }
 }
 
+impl Drop for Audio {
+    fn drop(&mut self) {
+        self.shared.closed.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Opens the audio device, and opens it again when it is lost. This can take seconds, so it has its own thread.
+fn keep_output(mixer: &Arc<Mutex<Mixer>>, shared: &Arc<Shared>) {
+    let mut output = run_silent(mixer.clone());
+    let mut tried: Option<Instant> = None;
+    while !shared.closed.load(Ordering::Relaxed) {
+        if shared.broken.swap(false, Ordering::Relaxed) {
+            output = run_silent(mixer.clone());
+            tried = None;
+        }
+        if matches!(output, Output::Silent(_)) && tried.is_none_or(|at| at.elapsed() > RETRY) {
+            if let Ok(stream) = open_device(mixer, shared) {
+                output = Output::Device(stream);
+            }
+            tried = Some(Instant::now());
+        }
+        let has_device = matches!(output, Output::Device(_));
+        shared.has_device.store(has_device, Ordering::Relaxed);
+        std::thread::sleep(CHECK);
+    }
+}
+
 impl Audio {
     pub fn new() -> Audio {
         let (commands, receiver) = channel();
@@ -463,6 +490,8 @@ impl Audio {
                 at: 0,
             }),
             broken: AtomicBool::new(false),
+            has_device: AtomicBool::new(false),
+            closed: AtomicBool::new(false),
         });
         let mixer = Arc::new(Mutex::new(Mixer {
             commands: receiver,
@@ -474,45 +503,26 @@ impl Audio {
             music: 1.0,
             count: 0,
         }));
-        let mut audio = Audio {
+        let state = shared.clone();
+        std::thread::spawn(move || keep_output(&mixer, &state));
+        Audio {
             shared,
             commands,
             discarded,
-            mixer,
-            output: None,
-            tried: Instant::now(),
             epoch: Instant::now(),
             current: None,
             paused: None,
             next_id: 1,
-        };
-        audio.open();
-        audio
-    }
-
-    fn open(&mut self) {
-        self.tried = Instant::now();
-        self.shared.broken.store(false, Ordering::Relaxed);
-        match open_device(&self.mixer, &self.shared) {
-            Ok(stream) => self.output = Some(Output::Device(stream)),
-            Err(_) if matches!(self.output, Some(Output::Silent(_))) => {}
-            Err(_) => self.output = Some(run_silent(self.mixer.clone())),
         }
     }
 
     pub fn has_device(&self) -> bool {
-        matches!(self.output, Some(Output::Device(_)))
+        self.shared.has_device.load(Ordering::Relaxed)
     }
 
-    /// Reopens a lost device and frees finished songs. Call once a frame.
+    /// Frees finished songs. Call once a frame.
     pub fn update(&mut self) {
         while self.discarded.try_recv().is_ok() {}
-        if self.shared.broken.load(Ordering::Relaxed) {
-            self.output = None;
-            self.open();
-        } else if !self.has_device() && self.tried.elapsed() > RETRY {
-            self.open();
-        }
     }
 
     pub fn set_volume(&self, master: f64, music: f64) {
