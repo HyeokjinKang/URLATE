@@ -1,4 +1,6 @@
-/* global api, projectUrl, lang, loginFailed, loginError, googleClientId */
+/* global api, projectUrl, lang, loginFailed, loginError */
+import { startSignIn } from "../modules/signin.js";
+
 const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 
 const canPlay = !isSafari && window.matchMedia("(pointer: fine)").matches;
@@ -9,16 +11,6 @@ function readJson(res) {
   }
   return res.json();
 }
-
-function sizeSigninButton() {
-  const slot = document.querySelector(".plate__enter");
-  const button = document.querySelector(".g_id_signin");
-  if (!slot || !button) return;
-  const width = Math.max(200, Math.min(400, Math.floor(slot.clientWidth)));
-  button.dataset.width = String(width);
-}
-
-sizeSigninButton();
 
 const FEED_ORIGIN = "https://mirai.urlate.coupy.dev";
 const FEED_LIMIT = 3;
@@ -131,111 +123,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
-const gsiLoaded = () => !!(window.google && window.google.accounts && window.google.accounts.id);
-
-const SIGN_IN_STATE_REFRESH_MS = 1000 * 60 * 8;
-
-const fetchSignInState = () =>
-  fetch(`${api}/auth/state`, {
-    method: "GET",
-    credentials: "include",
-  })
-    .then(readJson)
-    .then((data) => {
-      if (typeof data.state !== "string" || !data.state) {
-        throw new Error("Missing sign-in state.");
-      }
-      return data.state;
-    });
-
-const signInState = fetchSignInState();
-
 function showNotice(id) {
   if (canPlay) {
     document.getElementById(id).classList.remove("hide");
   }
 }
-
-function initSignIn(state, prompt = true) {
-  const gsi = window.google.accounts.id;
-  gsi.initialize({
-    client_id: googleClientId,
-    callback: handleCredentialResponse,
-    nonce: state,
-    context: "signin",
-    ux_mode: "popup",
-    use_fedcm_for_prompt: true,
-  });
-
-  const button = document.querySelector(".g_id_signin");
-  const { width, ...options } = button.dataset;
-  gsi.renderButton(button, { ...options, ...(width && { width: Number(width) }), state });
-
-  if (prompt && canPlay) gsi.prompt();
-}
-
-function scheduleSignInStateRefresh() {
-  setInterval(() => {
-    fetchSignInState()
-      .then((state) => {
-        window.google.accounts.id.cancel();
-        initSignIn(state, false);
-      })
-      .catch((error) => console.error(error));
-  }, SIGN_IN_STATE_REFRESH_MS);
-}
-
-let gsiSettled = false;
-let pageLoaded = document.readyState === "complete";
-let signInStarted = false;
-
-function settle() {
-  if (!gsiSettled || !pageLoaded || signInStarted) return;
-  signInStarted = true;
-  if (!gsiLoaded()) {
-    console.error("Google Identity Services failed to load.");
-    showNotice("loginNotice");
-    return;
-  }
-  signInState
-    .then((state) => {
-      initSignIn(state);
-      scheduleSignInStateRefresh();
-    })
-    .catch((error) => {
-      console.error(error);
-      showNotice("stateNotice");
-    });
-}
-
-const markGsiSettled = () => {
-  gsiSettled = true;
-  settle();
-};
-
-if (gsiLoaded()) {
-  markGsiSettled();
-} else {
-  const gsiScript = document.querySelector('script[src^="https://accounts.google.com/gsi/"]');
-  if (gsiScript) {
-    gsiScript.addEventListener("load", markGsiSettled, { once: true });
-    gsiScript.addEventListener("error", markGsiSettled, { once: true });
-  }
-  window.addEventListener("load", markGsiSettled, { once: true });
-}
-
-if (!pageLoaded) {
-  window.addEventListener(
-    "load",
-    () => {
-      pageLoaded = true;
-      settle();
-    },
-    { once: true },
-  );
-}
-
-settle();
 
 function handleCredentialResponse(authResult) {
   if (!canPlay) return;
@@ -263,3 +155,5 @@ function handleCredentialResponse(authResult) {
       alert(loginError);
     });
 }
+
+startSignIn({ prompt: canPlay, onCredential: handleCredentialResponse, onFail: showNotice });
