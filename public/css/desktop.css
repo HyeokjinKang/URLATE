@@ -1,43 +1,65 @@
 .desktop {
+  display: grid;
+  align-items: center;
+  min-height: 100vh;
+  margin-top: 0;
+}
+
+.desktop .plate__inner {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  min-height: min(70vh, 34rem);
-}
-
-.desktop__statement {
-  margin-top: var(--space-sm);
-  padding-top: var(--space-sm);
-  border-top: var(--rule-thick) solid var(--color-ink);
-}
-
-.desktop__statement h1 {
-  margin-bottom: var(--space-md);
-  font-size: var(--text-2xl);
-  line-height: 1.15;
+  align-items: center;
+  gap: var(--space-lg);
+  text-align: center;
   word-break: keep-all;
+}
+
+.desktop .plate__brand {
+  padding: 0;
+}
+
+.desktop .plate__mark {
+  margin-inline: auto;
+}
+
+.desktop .label {
+  margin: 0 0 var(--space-xs);
+  color: var(--color-on-ink-muted);
+}
+
+.desktop .plate__claim {
+  line-height: 1.15;
+}
+
+.desktop .plate__lede {
+  max-width: 40ch;
+  margin-inline: auto;
+  font-size: var(--text-base);
+}
+
+.desktop .plate__enter {
+  width: min(100%, 20rem);
+  padding: 0;
+  border: 0;
 }
 
 /* ---- Buttons ------------------------------------------------------------- */
 
-.desktop .desktop__actions {
-  display: flex;
-  gap: var(--space-xs);
-  margin-top: var(--space-lg);
-}
-
 .desktop__button {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-xs);
   padding: var(--space-xs) var(--space-md);
-  border: var(--rule-hair) solid var(--color-rule);
+  border: var(--rule-hair) solid var(--color-on-ink-rule);
   background: none;
-  color: var(--color-ink);
+  color: var(--color-on-ink);
   font: inherit;
   font-weight: 700;
   transition: border-color var(--dur-short) var(--ease-out);
 }
 
 .desktop__button:hover {
-  border-color: var(--color-ink);
+  border-color: var(--color-on-ink);
 }
 
 .desktop__button--primary {
@@ -46,6 +68,17 @@
   color: var(--color-accent-ink);
 }
 
-.desktop__button:disabled {
-  opacity: 0.5;
+.desktop__cancel {
+  display: block;
+  margin: var(--space-md) auto 0;
+  padding: var(--space-3xs) var(--space-xs);
+  border: 0;
+  background: none;
+  color: var(--color-on-ink-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.desktop__cancel:hover {
+  color: var(--color-on-ink);
 }
