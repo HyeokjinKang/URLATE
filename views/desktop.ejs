@@ -5,47 +5,67 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
     <link rel="preconnect" href="<%= cdn %>" crossorigin />
-    <link rel="stylesheet" href="/css/fonts.css" />
-    <link rel="stylesheet" href="/css/montserrat.css" />
     <link rel="stylesheet" href="/css/pretendard.css" />
-    <link rel="stylesheet" href="/css/tokens.css" />
-    <link rel="stylesheet" href="/css/chrome.css" />
-    <link rel="stylesheet" href="/css/info.css" />
-    <link rel="stylesheet" href="/css/desktop.css" />
     <link rel="stylesheet" href="/css/cursors.css" />
+    <%- inlineCss("fonts", "montserrat", "tokens", "chrome", "index", "desktop") %>
     <link rel="shortcut icon" href="/images/favicon.ico" />
     <title>URLATE - <%= __('desktop_title') %></title>
   </head>
   <body>
-    <main class="shell doc desktop">
-      <p class="label"><%= __('desktop_title') %></p>
-      <div class="desktop__statement">
-        <% if (status) { %>
-        <h1><%= __(`desktop_${status}`) %></h1>
-        <p><%= __(`desktop_${status}_note`) %></p>
-        <% } else { %>
-        <h1 id="question" aria-live="polite"><%= __('desktop_ask') %></h1>
-        <p id="note"><%= __('desktop_ask_note') %></p>
-        <p class="desktop__actions" id="actions">
-          <button type="button" class="desktop__button desktop__button--primary" id="allow" disabled>
-            <%= __('desktop_allow') %>
-          </button>
-          <button type="button" class="desktop__button" id="deny"><%= __('cancel') %></button>
-        </p>
+    <main class="plate desktop">
+      <div class="shell plate__inner">
+        <div class="plate__brand">
+          <span class="plate__mark">
+            <img src="/images/brand/logo-lite-mark.webp" class="plate__logo" alt="URLATE" width="1000" height="612" />
+          </span>
+          <p class="label"><%= __('desktop_title') %></p>
+          <h1 class="plate__claim" id="statement" aria-live="polite">
+            <%= status ? __(`desktop_${status}`) : __('desktop_signin') %>
+          </h1>
+          <p class="plate__lede" id="note"><%= status ? __(`desktop_${status}_note`) : __('desktop_note') %></p>
+        </div>
+        <% if (!status) { %>
+        <div class="plate__enter" id="actions">
+          <div class="hide" id="signin">
+            <div
+              class="g_id_signin"
+              data-type="standard"
+              data-shape="pill"
+              data-theme="outline"
+              data-text="signin_with"
+              data-locale="<%= __('lang') %>"
+              data-size="large"
+              data-logo_alignment="left"
+            ></div>
+            <p id="loginNotice" class="hide"><%= __('login_blocked') %></p>
+            <p id="stateNotice" class="hide"><%= __('login_unavailable') %></p>
+          </div>
+          <div class="hide" id="ask">
+            <button type="button" class="desktop__button desktop__button--primary" id="allow">
+              <%= __('desktop_allow') %>
+            </button>
+            <button type="button" class="desktop__button" id="other"><%= __('desktop_other') %></button>
+          </div>
+          <button type="button" class="desktop__cancel" id="cancel"><%= __('cancel') %></button>
+        </div>
         <% } %>
       </div>
     </main>
     <% if (!status) { %>
     <script nonce="<%= cspNonce %>">
       const api = "<%= api %>";
+      const googleClientId = "<%= googleClientId %>";
       const desktopLogin = <%- JSON.stringify(login) %>;
       const desktopi18n = {
+        signIn: "<%= __('desktop_signin') %>",
         askAs: "<%= __('desktop_ask_as') %>",
+        returning: "<%= __('desktop_returning') %>",
         failed: "<%= __('desktop_failed') %>",
         failedNote: "<%= __('desktop_failed_note') %>",
       };
     </script>
-    <script src="/js/desktop.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script type="module" src="/js/desktop.js"></script>
     <% } %>
   </body>
 </html>

@@ -302,11 +302,6 @@ const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
 
 const DESKTOP_COOKIE = "desktop";
 
-/** How long the Windows game waits for the browser */
-const DESKTOP_COOKIE_MAX_AGE_MS = 5 * 60 * 1000;
-
-const desktopCookie = { path: "/game", httpOnly: true, sameSite: "lax" } as const;
-
 const DESKTOP_STATUSES = new Set(["done", "cancelled"]);
 
 const desktopLogin = (query: Request["query"]) => {
@@ -317,22 +312,11 @@ const desktopLogin = (query: Request["query"]) => {
   return { port, challenge, state };
 };
 
-/** Bring a visitor who has to sign in first back to the question afterwards. */
-const keepDesktopLogin = (req: Request, res: Response, next: NextFunction) => {
-  const login = desktopLogin(req.query);
-  if (login) {
-    res.cookie(DESKTOP_COOKIE, new URLSearchParams(login).toString(), {
-      ...desktopCookie,
-      maxAge: DESKTOP_COOKIE_MAX_AGE_MS,
-    });
-  }
-  next();
-};
-
+/** Bring a visitor who had to register first back to the login of the game. */
 const resumeDesktopLogin = (req: Request, res: Response, next: NextFunction) => {
   const kept = req.cookies[DESKTOP_COOKIE];
   if (typeof kept !== "string") return next();
-  res.clearCookie(DESKTOP_COOKIE, desktopCookie);
+  res.clearCookie(DESKTOP_COOKIE, { path: "/game" });
   res.redirect(`/desktop?${kept}`);
 };
 
@@ -390,19 +374,14 @@ app.get("/game", gateLimiter, requireAuth, resumeDesktopLogin, async (req, res) 
   });
 });
 
-app.get("/desktop", authPageLimiter, (req, res, next) => {
+app.get("/desktop", authPageLimiter, (req, res) => {
+  const login = desktopLogin(req.query);
   const status = String(req.query.status);
-  const known = DESKTOP_STATUSES.has(status) ? status : desktopLogin(req.query) ? null : "invalid";
-  if (!known) return next();
-  res.render("desktop", { status: known, cspNonce: withAuthPageCsp(res, false) });
-});
-
-app.get("/desktop", gateLimiter, keepDesktopLogin, requireAuth, (req, res) => {
-  res.clearCookie(DESKTOP_COOKIE, desktopCookie);
   res.render("desktop", {
-    status: null,
-    login: desktopLogin(req.query),
-    cspNonce: withAuthPageCsp(res, false),
+    status: DESKTOP_STATUSES.has(status) ? status : login ? null : "invalid",
+    login,
+    googleClientId,
+    cspNonce: withAuthPageCsp(res, true),
   });
 });
 
