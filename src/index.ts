@@ -298,6 +298,44 @@ const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
   }
 };
 
+/* ---- Login of the Windows game ------------------------------------------- */
+
+const DESKTOP_COOKIE = "desktop";
+
+/** How long the Windows game waits for the browser */
+const DESKTOP_COOKIE_MAX_AGE_MS = 5 * 60 * 1000;
+
+const desktopCookie = { path: "/game", httpOnly: true, sameSite: "lax" } as const;
+
+const DESKTOP_STATUSES = new Set(["done", "cancelled"]);
+
+const desktopLogin = (query: Request["query"]) => {
+  const { port, challenge, state } = query;
+  if (typeof port !== "string" || !/^[1-9]\d{3,4}$/.test(port) || Number(port) > 65535) return null;
+  if (typeof challenge !== "string" || !/^[\w-]{43}$/.test(challenge)) return null;
+  if (typeof state !== "string" || !/^[\w-]{16,64}$/.test(state)) return null;
+  return { port, challenge, state };
+};
+
+/** Bring a visitor who has to sign in first back to the question afterwards. */
+const keepDesktopLogin = (req: Request, res: Response, next: NextFunction) => {
+  const login = desktopLogin(req.query);
+  if (login) {
+    res.cookie(DESKTOP_COOKIE, new URLSearchParams(login).toString(), {
+      ...desktopCookie,
+      maxAge: DESKTOP_COOKIE_MAX_AGE_MS,
+    });
+  }
+  next();
+};
+
+const resumeDesktopLogin = (req: Request, res: Response, next: NextFunction) => {
+  const kept = req.cookies[DESKTOP_COOKIE];
+  if (typeof kept !== "string") return next();
+  res.clearCookie(DESKTOP_COOKIE, desktopCookie);
+  res.redirect(`/desktop?${kept}`);
+};
+
 const ownOrigin = (() => {
   try {
     return new URL(config.project.url).origin;
@@ -346,9 +384,25 @@ app.get("/logout", logoutLimiter, (req, res) => {
   res.redirect(`${config.project.api}/auth/logout?redirect=true`);
 });
 
-app.get("/game", gateLimiter, requireAuth, async (req, res) => {
+app.get("/game", gateLimiter, requireAuth, resumeDesktopLogin, async (req, res) => {
   res.render("game", {
     cspNonce: withGamePageCsp(res),
+  });
+});
+
+app.get("/desktop", authPageLimiter, (req, res, next) => {
+  const status = String(req.query.status);
+  const known = DESKTOP_STATUSES.has(status) ? status : desktopLogin(req.query) ? null : "invalid";
+  if (!known) return next();
+  res.render("desktop", { status: known, cspNonce: withAuthPageCsp(res, false) });
+});
+
+app.get("/desktop", gateLimiter, keepDesktopLogin, requireAuth, (req, res) => {
+  res.clearCookie(DESKTOP_COOKIE, desktopCookie);
+  res.render("desktop", {
+    status: null,
+    login: desktopLogin(req.query),
+    cspNonce: withAuthPageCsp(res, false),
   });
 });
 

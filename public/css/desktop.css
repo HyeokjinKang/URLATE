@@ -1,0 +1,51 @@
+.desktop {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: min(70vh, 34rem);
+}
+
+.desktop__statement {
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: var(--rule-thick) solid var(--color-ink);
+}
+
+.desktop__statement h1 {
+  margin-bottom: var(--space-md);
+  font-size: var(--text-2xl);
+  line-height: 1.15;
+  word-break: keep-all;
+}
+
+/* ---- Buttons ------------------------------------------------------------- */
+
+.desktop .desktop__actions {
+  display: flex;
+  gap: var(--space-xs);
+  margin-top: var(--space-lg);
+}
+
+.desktop__button {
+  padding: var(--space-xs) var(--space-md);
+  border: var(--rule-hair) solid var(--color-rule);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 700;
+  transition: border-color var(--dur-short) var(--ease-out);
+}
+
+.desktop__button:hover {
+  border-color: var(--color-ink);
+}
+
+.desktop__button--primary {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.desktop__button:disabled {
+  opacity: 0.5;
+}
