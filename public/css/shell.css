@@ -20,11 +20,6 @@ body {
   opacity: 0;
 }
 
-.screen.kept {
-  visibility: hidden;
-}
-
 .screen.closing {
-  opacity: 0;
-  pointer-events: none;
+  visibility: hidden;
 }

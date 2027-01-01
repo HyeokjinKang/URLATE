@@ -7,13 +7,15 @@
 const FRAME_PATH = "/frame";
 const ADDRESSES = { game: "/game?initialize=1", play: "/play" };
 const READY_TIMEOUT_MS = 5000;
+const IMAGE_INITIATORS = ["img", "css"];
+const IMAGE_URL = /\.(webp|png|jpe?g|svg)(\?|$)/;
 const FADE_MS = 400; // Must match the .screen transition in shell.css.
 
 let active = null;
-let kept = null;
 let next = null;
 let transition = 0;
 const screens = new Set();
+const images = new Map();
 
 const hooksOf = (screen) => screen.frame.contentWindow?.screenHooks ?? {};
 
@@ -60,8 +62,30 @@ const create = (name, state) => {
   return screen;
 };
 
+const loadedImages = (frame) => {
+  try {
+    return frame.contentWindow.performance
+      .getEntriesByType("resource")
+      .filter(({ name, initiatorType }) => IMAGE_INITIATORS.includes(initiatorType) && IMAGE_URL.test(name))
+      .map(({ name }) => name);
+  } catch {
+    return [];
+  }
+};
+
+/** Chrome decodes an image again for each new frame unless a live page still holds it. */
+const holdImages = (frame) => {
+  for (const url of loadedImages(frame)) {
+    if (images.has(url)) continue;
+    const image = new Image();
+    image.src = url;
+    images.set(url, image);
+  }
+};
+
 const remove = (screen) => {
   screens.delete(screen);
+  holdImages(screen.frame);
   screen.frame.remove();
 };
 
@@ -70,43 +94,19 @@ const remove = (screen) => {
 const close = (screen) => {
   const { state = null, requests = [] } = hooksOf(screen).hide?.() ?? {};
   const settled = Promise.allSettled(requests);
-  Promise.all([settled, wait(FADE_MS)]).then(() => remove(screen));
+  const faded = wait(FADE_MS).then(() => screen.frame.classList.add("closing"));
+  Promise.all([settled, faded]).then(() => remove(screen));
   return { state: copy(state), settled };
 };
 
-const activate = (screen) => {
+const reveal = (screen) => {
+  const { state, settled } = close(active);
   active = screen;
   document.title = screen.frame.contentDocument.title;
   history.replaceState(null, "", ADDRESSES[screen.name]);
-  screen.frame.contentWindow.focus();
-};
-
-const keep = (screen) => {
-  kept = screen;
-  setTimeout(() => {
-    if (kept != screen) return;
-    screen.frame.classList.add("kept");
-    hooksOf(screen).hide?.();
-  }, FADE_MS);
-};
-
-const reveal = (screen) => {
-  const previous = active;
   screen.frame.classList.remove("preparing");
-  activate(screen);
-  if (previous.name == "game") keep(previous);
-  else close(previous);
-};
-
-const returnToGame = () => {
-  const closing = active;
-  const game = kept;
-  kept = null;
-  game.frame.classList.remove("kept");
-  closing.frame.classList.add("closing");
-  const { state, settled } = close(closing);
-  activate(game);
-  hooksOf(game).show?.(state, settled);
+  screen.frame.contentWindow.focus();
+  hooksOf(screen).show?.(state, settled);
 };
 
 const cancelNext = () => {
@@ -115,6 +115,7 @@ const cancelNext = () => {
 };
 
 const prepare = (name, state) => {
+  if (next?.name == name) return;
   cancelNext();
   next = create(name, state);
 };
@@ -126,12 +127,7 @@ const open = async (name, state) => {
     hooksOf(active).show?.(null, Promise.resolve());
     return;
   }
-  if (name == "game" && kept) {
-    cancelNext();
-    returnToGame();
-    return;
-  }
-  if (next?.name != name) prepare(name, state);
+  prepare(name, state);
   const screen = next;
   await Promise.race([screen.ready, wait(READY_TIMEOUT_MS)]);
   if (id != transition || next != screen) return;

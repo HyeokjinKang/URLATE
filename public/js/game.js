@@ -46,7 +46,7 @@ const fastRate = 174 / 110;
 
 import "../modules/toast.js";
 import { createBackdrop } from "../modules/backdrop.js";
-import { registerScreen, screenReady, prepareScreen, openScreen, leaveTo } from "../modules/screens.js";
+import { registerScreen, isPreparing, screenReady, prepareScreen, openScreen, leaveTo } from "../modules/screens.js";
 import { saveSettings, createVolumeControl } from "../modules/settings.js";
 import { escapeHtml, safeUrl, HIT_SOUNDS, hitSoundSrc, holdTickSoundSrc } from "../modules/utils.js";
 
@@ -142,7 +142,8 @@ let offsetSong = new Howl({
 
 let songPlayTimeout;
 let playTimeout;
-let isHidden = false;
+let isHidden = isPreparing();
+document.documentElement.classList.toggle("prepared", isHidden);
 
 const SELECT_SETTLE_MS = 200;
 const trackInfos = new Map();
@@ -859,7 +860,7 @@ const songSelected = (n) => {
     clearTimeout(songPlayTimeout);
     songPlayTimeout = setTimeout(() => {
       const targetSong = getSong(tracks.indexOf(track));
-      if (!targetSong) return;
+      if (!targetSong || isHidden) return;
       if (targetSong.state() === "loaded") {
         targetSong.play();
       } else {
@@ -1149,6 +1150,7 @@ const displayClose = () => {
       //PLAY
       clearTimeout(songPlayTimeout);
       fadeOutContainer("selectContainer");
+      document.documentElement.classList.remove("prepared");
     } else if (display == 2) {
       //OPTION
       loadingShow();
@@ -2328,6 +2330,7 @@ const playSelectedSong = () => {
 };
 
 const refreshRecords = async () => {
+  if (!tracks) return;
   try {
     await loadTrackRecords();
   } catch (error) {
@@ -2342,6 +2345,7 @@ registerScreen({
   show: (state, settled) => {
     isHidden = false;
     clearTimeout(playTimeout);
+    clearTimeout(songPlayTimeout);
     if (state) {
       settings = state.settings;
       renderVolumes();
@@ -2355,14 +2359,10 @@ registerScreen({
   },
   hide: () => {
     isHidden = true;
-    songs.forEach((song, fileName) => {
-      song.stop();
-      if (fileName == tracks[songSelection]?.fileName) return;
-      song.unload();
-      songs.delete(fileName);
-    });
+    songs.forEach((song) => song.stop());
     themeSong.stop();
     profileSong.pause();
+    return { state: { settings }, requests: [volumeControl.flush()] };
   },
   back: () => {
     if (display == 0) return false;

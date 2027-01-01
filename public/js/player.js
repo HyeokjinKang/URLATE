@@ -1,7 +1,15 @@
 /* global Pace, Howler, Howl, url, cdn, api, lang, confirmExit, clientVersion, recordi18n, toastTitles */
 import { saveSettings, renderVolume, createVolumeControl } from "../modules/settings.js";
 import { escapeHtml } from "../modules/utils.js";
-import { shellPage, registerScreen, screenReady, screenState, openScreen, leaveTo } from "../modules/screens.js";
+import {
+  shellPage,
+  registerScreen,
+  screenReady,
+  screenState,
+  prepareScreen,
+  openScreen,
+  leaveTo,
+} from "../modules/screens.js";
 
 let upperBound,
   lowerBound,
@@ -957,6 +965,7 @@ const calculateResult = () => {
     () => {
       scoreContainer.style.opacity = "1";
       scoreContainer.style.pointerEvents = "all";
+      if (mode == "play") prepareTimeout = setTimeout(() => prepareScreen("game"), RESULT_SETTLE_MS);
     },
     song.playing() ? 1000 : 2000,
   );
@@ -1624,7 +1633,7 @@ const completeTutorial = () =>
 
 const home = () => {
   if (mode == "play") {
-    openScreen("game");
+    returnToGame();
   } else if (mode == "test") {
     leaveTo(`${url}/game?initialize=0`);
   } else if (confirm(confirmExit)) {
@@ -1644,16 +1653,38 @@ const finish = () => {
   leaveTo(`${url}/game?initialize=0`);
 };
 
+const renderMasterVolume = () => {
+  renderVolume(volumeMasterInput, volumeMasterValue, settings.sound.volume.master);
+  Howler.volume(settings.sound.volume.master);
+};
+
 const volumeControl = createVolumeControl({
   getSettings: () => settings,
-  render: () => {
-    renderVolume(volumeMasterInput, volumeMasterValue, settings.sound.volume.master);
-    Howler.volume(settings.sound.volume.master);
-  },
+  render: renderMasterVolume,
 });
 
+/* ---- Switching to and from the song select screen ------------------------ */
+
+const RESULT_SETTLE_MS = 1000;
+let prepareTimeout;
+
+const returnToGame = () => {
+  if (menuAllowed && !isMenuOpened) openMenu();
+  isPaused = true;
+  menuAllowed = false;
+  isReadyToStart = false;
+  menuContainer.classList.add("leaving");
+  openScreen("game");
+};
+
 registerScreen({
+  show: (state) => {
+    if (!state || !settings) return;
+    settings.sound.volume = state.settings.sound.volume;
+    renderMasterVolume();
+  },
   hide: () => {
+    clearTimeout(prepareTimeout);
     isPaused = true;
     menuAllowed = false;
     song?.pause();
@@ -1662,7 +1693,7 @@ registerScreen({
     return { state: { settings }, requests: [submission, volumeControl.flush()] };
   },
   back: () => {
-    openScreen("game");
+    returnToGame();
     return true;
   },
 });

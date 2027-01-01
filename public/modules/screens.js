@@ -16,14 +16,17 @@ if (!shellPage && pathname.startsWith(`${FRAME_PATH}/`)) {
 /**
  * Register what the shell calls on this screen.
  * @param {object} hooks
- * @param {(state: object | null, settled: Promise<unknown>) => void} [hooks.show] - the kept screen is shown
- *   again; `settled` resolves once the screen that closed has finished its requests
+ * @param {(state: object | null, settled: Promise<unknown>) => void} [hooks.show] - `state` comes
+ *   from the screen that closed; `settled` resolves once that screen has finished its requests
  * @param {() => { state?: object, requests?: Promise<unknown>[] } | void} [hooks.hide]
  * @param {() => boolean} [hooks.back] - returns false to let the browser go back
  */
 export const registerScreen = (hooks) => {
   window.screenHooks = hooks;
 };
+
+/** Whether the shell is loading this screen out of sight. */
+export const isPreparing = () => Boolean(window.frameElement?.classList.contains("preparing"));
 
 /** Tell the shell this screen can be shown. */
 export const screenReady = () => shellPage?.then((shell) => shell.ready(window));
