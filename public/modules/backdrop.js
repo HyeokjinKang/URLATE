@@ -118,6 +118,13 @@ export const createBackdrop = (canvas) => {
       leaveStart = performance.now();
     },
 
+    /** Undo `leave`. */
+    stay() {
+      leaveStart = -1;
+      leaveBuffer = null;
+      dirty = true;
+    },
+
     get leaving() {
       return leaveStart != -1;
     },

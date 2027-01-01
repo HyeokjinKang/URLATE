@@ -278,6 +278,15 @@ body.pointerLocked #volumeOverlay {
   background-color: #11111188;
 }
 
+#menuContainer.leaving {
+  pointer-events: none;
+}
+
+#menuContainer.leaving > * {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
 #menuTitle {
   color: white;
   font-size: 4vh;

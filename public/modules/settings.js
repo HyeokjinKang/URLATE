@@ -72,11 +72,20 @@ export const createVolumeControl = ({ getSettings, render, keepOpen = ":hover", 
     closeLater();
   };
 
+  const saveNow = async () => {
+    saveTimeout = null;
+    if (!(await saveSettings(getSettings()))) onSaveFailed?.();
+  };
+
   const save = () => {
     clearTimeout(saveTimeout);
-    saveTimeout = setTimeout(async () => {
-      if (!(await saveSettings(getSettings()))) onSaveFailed?.();
-    }, SAVE_DELAY_MS);
+    saveTimeout = setTimeout(saveNow, SAVE_DELAY_MS);
+  };
+
+  const flush = async () => {
+    if (!saveTimeout) return;
+    clearTimeout(saveTimeout);
+    await saveNow();
   };
 
   const step = (isUp) => {
@@ -96,5 +105,5 @@ export const createVolumeControl = ({ getSettings, render, keepOpen = ":hover", 
     closeLater();
   });
 
-  return { set, step, save };
+  return { set, step, save, flush };
 };

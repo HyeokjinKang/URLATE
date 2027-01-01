@@ -334,6 +334,26 @@ p {
   overflow-y: hidden;
 }
 
+/* ---- Prepared out of sight ---------------------------------------------- */
+
+.prepared body {
+  background-image: none;
+}
+
+.prepared .pace,
+.prepared #loadingContainer {
+  display: none !important;
+}
+
+.prepared #menuContainer {
+  visibility: hidden;
+}
+
+.prepared #selectContainer {
+  animation: none;
+  opacity: 1;
+}
+
 #menuContainer {
   position: fixed;
   z-index: 1;

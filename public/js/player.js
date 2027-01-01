@@ -1,6 +1,15 @@
-/* global Pace, Howler, Howl, iziToast, url, cdn, api, lang, confirmExit, clientVersion, recordi18n, toastTitles */
+/* global Pace, Howler, Howl, url, cdn, api, lang, confirmExit, clientVersion, recordi18n, toastTitles */
 import { saveSettings, renderVolume, createVolumeControl } from "../modules/settings.js";
 import { escapeHtml } from "../modules/utils.js";
+import {
+  shellPage,
+  registerScreen,
+  screenReady,
+  screenState,
+  prepareScreen,
+  openScreen,
+  leaveTo,
+} from "../modules/screens.js";
 
 let upperBound,
   lowerBound,
@@ -176,22 +185,28 @@ const albumImg = new Image();
 let auto = null;
 let cursorSweep = null;
 
-document.addEventListener("DOMContentLoaded", () => {
-  fetch(`${api}/user`, {
+const loadSettings = async () => {
+  const state = await screenState();
+  if (state) return state.settings;
+  const res = await fetch(`${api}/user`, {
     method: "GET",
     credentials: "include",
-  })
-    .then((res) => res.json())
-    .then(async (data) => {
+  });
+  const data = await res.json();
+  return data.result == "success" ? JSON.parse(data.user.settings) : null;
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadSettings()
+    .then(async (loadedSettings) => {
       await modulesReady;
-      if (data.result == "success") {
-        data = data.user;
-        settings = JSON.parse(data.settings);
-        initialize(true);
-        settingApply();
-      } else {
-        window.location.href = "/logout";
+      if (!loadedSettings) {
+        leaveTo("/logout");
+        return;
       }
+      settings = loadedSettings;
+      initialize(true);
+      settingApply();
     })
     .catch((error) => {
       alert(`Error occurred.\n${error}`);
@@ -261,7 +276,7 @@ const initialize = (isFirstCalled) => {
       })
       .catch((e) => {
         alert(`Error occurred.\n${e}`);
-        if (mode == "play") window.location.href = `${url}/game?initialize=1`;
+        if (mode == "play") openScreen("game");
       });
   }
 };
@@ -359,6 +374,10 @@ const applyPattern = (data) => {
   document.getElementById("scoreBackground").style.backgroundImage = albumUrl(fileName);
   document.getElementById("scoreAlbum").style.backgroundImage = albumUrl(fileName);
   albumImg.src = `${cdn}/albums/${settings.display.albumRes}/${fileName}.webp`;
+  albumImg
+    .decode()
+    .catch(() => {})
+    .then(screenReady);
 
   fetch(`${cdn}/skins/${settings.game.skin}.json`)
     .then((res) => res.json())
@@ -431,10 +450,7 @@ const playSong = () => {
 
 const PLAY_ACK_MS = 3000;
 
-const gameSocket =
-  mode == "play" && !autoPlay
-    ? import("../modules/socket.js").then((m) => m.socket).catch(() => null)
-    : Promise.resolve(null);
+const gameSocket = mode == "play" && !autoPlay ? shellPage.then((shell) => shell.socket) : Promise.resolve(null);
 
 const emitPlayWithAck = async (event, data) => {
   const socket = await gameSocket;
@@ -949,6 +965,7 @@ const calculateResult = () => {
     () => {
       scoreContainer.style.opacity = "1";
       scoreContainer.style.pointerEvents = "all";
+      if (mode == "play") prepareTimeout = setTimeout(() => prepareScreen("game"), RESULT_SETTLE_MS);
     },
     song.playing() ? 1000 : 2000,
   );
@@ -991,13 +1008,19 @@ const calculateResult = () => {
     return;
   }
   if (mode != "play") return;
-  submitRecord(rank, accuracy);
+  submission = submitRecord(rank, accuracy);
 };
 
 /* ---- Record submit ------------------------------------------------------ */
 
 const SUBMIT_TIMEOUT_MS = 20000;
 const SUBMIT_RETRY_DELAYS_MS = [2000, 5000, 10000, 20000];
+
+let submission = null;
+let iziToast;
+shellPage?.then((shell) => {
+  iziToast = shell.iziToast;
+});
 
 class SubmitError extends Error {
   constructor(message, retryable) {
@@ -1530,7 +1553,9 @@ const resume = () => {
 const retry = () => {
   if (isResultShowing) {
     if (mode == "play" && !autoPlay && localStorage.record < score) localStorage.record = score;
-    return location.reload();
+    if (mode == "play") openScreen("play", { settings });
+    else location.reload();
+    return;
   }
   lockPointer();
   blackOverlayContainer.classList.add("show");
@@ -1608,31 +1633,68 @@ const completeTutorial = () =>
 
 const home = () => {
   if (mode == "play") {
-    window.location.href = `${url}/game?initialize=1`;
+    returnToGame();
   } else if (mode == "test") {
-    window.location.href = `${url}/game?initialize=0`;
+    leaveTo(`${url}/game?initialize=0`);
   } else if (confirm(confirmExit)) {
     completeTutorial()
       .then(() => {
-        window.location.href = `${url}/game?initialize=0`;
+        leaveTo(`${url}/game?initialize=0`);
       })
       .catch((error) => alert(`Error occurred.\n${error}`));
   }
 };
 
 const editor = () => {
-  window.location.href = `${url}/editor${background == "0" ? "?background=0" : ""}`;
+  leaveTo(`${url}/editor${background == "0" ? "?background=0" : ""}`);
 };
 
 const finish = () => {
-  window.location.href = `${url}/game?initialize=0`;
+  leaveTo(`${url}/game?initialize=0`);
+};
+
+const renderMasterVolume = () => {
+  renderVolume(volumeMasterInput, volumeMasterValue, settings.sound.volume.master);
+  Howler.volume(settings.sound.volume.master);
 };
 
 const volumeControl = createVolumeControl({
   getSettings: () => settings,
-  render: () => {
-    renderVolume(volumeMasterInput, volumeMasterValue, settings.sound.volume.master);
-    Howler.volume(settings.sound.volume.master);
+  render: renderMasterVolume,
+});
+
+/* ---- Switching to and from the song select screen ------------------------ */
+
+const RESULT_SETTLE_MS = 1000;
+let prepareTimeout;
+
+const returnToGame = () => {
+  if (menuAllowed && !isMenuOpened) openMenu();
+  isPaused = true;
+  menuAllowed = false;
+  isReadyToStart = false;
+  menuContainer.classList.add("leaving");
+  openScreen("game");
+};
+
+registerScreen({
+  show: (state) => {
+    if (!state || !settings) return;
+    settings.sound.volume = state.settings.sound.volume;
+    renderMasterVolume();
+  },
+  hide: () => {
+    clearTimeout(prepareTimeout);
+    isPaused = true;
+    menuAllowed = false;
+    song?.pause();
+    resultEffect.stop();
+    unlockPointer();
+    return { state: { settings }, requests: [submission, volumeControl.flush()] };
+  },
+  back: () => {
+    returnToGame();
+    return true;
   },
 });
 
