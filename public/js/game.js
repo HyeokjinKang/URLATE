@@ -2355,7 +2355,12 @@ registerScreen({
   },
   hide: () => {
     isHidden = true;
-    songs.forEach((song) => song.stop());
+    songs.forEach((song, fileName) => {
+      song.stop();
+      if (fileName == tracks[songSelection]?.fileName) return;
+      song.unload();
+      songs.delete(fileName);
+    });
     themeSong.stop();
     profileSong.pause();
   },
