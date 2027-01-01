@@ -483,12 +483,11 @@ body {
   color: #555;
 }
 
-.songRow:hover {
+#songList:not(:has(.songRow-cursor)) .songRow:hover {
   background-color: #f0f0f0;
 }
 
-.songRow-chosen,
-.songRow-chosen:hover {
+.songRow-cursor {
   background-color: #e4e4e4;
   color: #333;
 }

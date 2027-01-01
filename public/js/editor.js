@@ -86,7 +86,8 @@ let settings,
   rate = 1,
   split = 2;
 let song;
-let songIndex = 0;
+let songIndex = 0,
+  songCursor = -1;
 let mouseX = 0,
   mouseY = 0,
   mouseMode = 0;
@@ -227,7 +228,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       tracks = trackList.tracks;
       songList.append(...tracks.map(createSongRow));
-      chooseSong(0);
       userName = user.user.nickname;
       settings = JSON.parse(user.user.settings);
       initialize(true);
@@ -253,15 +253,20 @@ const createSongRow = (track, index) => {
   return row;
 };
 
-const chooseSong = (index) => {
-  songList.children[songIndex]?.classList.remove("songRow-chosen");
+const openSong = (index) => {
   songIndex = index;
-  songList.children[songIndex]?.classList.add("songRow-chosen");
+  songSelected();
+};
+
+const moveSongCursor = (index) => {
+  songList.children[songCursor]?.classList.remove("songRow-cursor");
+  songCursor = index;
+  songList.children[songCursor]?.classList.add("songRow-cursor");
 };
 
 const chooseLoadedSong = () => {
   const index = tracks.findIndex((track) => track.name == pattern.information.track);
-  if (index != -1) chooseSong(index);
+  if (index != -1) songIndex = index;
 };
 
 const isSelectingSong = () => songSelectionContainer.style.display == "flex";
@@ -269,13 +274,15 @@ const isSelectingSong = () => songSelectionContainer.style.display == "flex";
 const songSelectionKeydown = (e) => {
   if (e.key == "ArrowUp" || e.key == "ArrowDown") {
     e.preventDefault();
-    const index = songIndex + (e.key == "ArrowUp" ? -1 : 1);
-    if (!songList.children[index]) return;
-    chooseSong(index);
-    songList.children[index].scrollIntoView({ block: "nearest" });
+    const rows = Array.from(songList.children);
+    const from = songCursor == -1 ? rows.findIndex((row) => row.matches(":hover")) : songCursor;
+    const index = from == -1 ? 0 : from + (e.key == "ArrowUp" ? -1 : 1);
+    if (!rows[index]) return;
+    moveSongCursor(index);
+    rows[index].scrollIntoView({ block: "nearest" });
   } else if (e.key == "Enter") {
     e.preventDefault();
-    songSelected();
+    if (songCursor != -1) openSong(songCursor);
   } else if (e.key == "Escape") {
     gotoMain(true);
   }
@@ -609,7 +616,8 @@ const gotoMain = (isCalledByMain) => {
     document.getElementById("initialScreenContainer").style.display = "block";
     document.getElementById("initialButtonsContainer").style.display = "flex";
     songSelectionContainer.style.display = "none";
-    chooseSong(0);
+    songIndex = 0;
+    moveSongCursor(-1);
     document.getElementById("editorMainContainer").style.display = "none";
     pattern = {
       information: {
@@ -3248,6 +3256,10 @@ for (const textbox of [settingsPropertiesTextbox[2], settingsPropertiesTextbox[3
 document.getElementById("timelineContainer").addEventListener("wheel", scrollEvent);
 window.addEventListener("wheel", globalScrollEvent);
 
+songList.addEventListener("mousemove", (e) => {
+  if (songCursor != -1 && (e.movementX || e.movementY)) moveSongCursor(-1);
+});
+
 window.addEventListener("resize", () => {
   initialize(false);
 });
@@ -3453,10 +3465,7 @@ const clickActions = {
   gotoMainConfirm: () => gotoMain(true),
   loadEditor,
   newEditor,
-  openSong: (arg) => {
-    chooseSong(Number(arg));
-    songSelected();
-  },
+  openSong: (arg) => openSong(Number(arg)),
   save,
   setTimelineFilter,
   songPlayPause,
