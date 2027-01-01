@@ -1,6 +1,6 @@
 /**
  * screens.js
- * Frame side of the shell (js/shell.js) that switches between the song select and play screens.
+ * Frame side of the shell (js/shell.js) that switches between screens.
  */
 
 const FRAME_PATH = "/frame";
@@ -34,11 +34,23 @@ export const screenReady = () => shellPage?.then((shell) => shell.ready(window))
 /** State the previous screen handed over, or null. */
 export const screenState = async () => (await shellPage)?.state(window) ?? null;
 
+/** Leave state with the shell for the next time this screen is loaded. */
+export const keepState = (state) => shellPage?.then((shell) => shell.keep(window, state));
+
+/** State this screen left with the shell, or null. */
+export const keptState = async () => JSON.parse((await shellPage)?.kept(window) ?? null);
+
+/** Image to draw on a canvas, decoded once however often this screen is loaded. */
+export const sharedImage = async (url) => (await shellPage).image(url);
+
 /** Load a screen out of sight. */
-export const prepareScreen = (name, state) => shellPage?.then((shell) => shell.prepare(name, state));
+export const prepareScreen = (name, state, query) => shellPage?.then((shell) => shell.prepare(name, state, query));
+
+/** Drop the screen loaded out of sight. */
+export const cancelScreen = () => shellPage?.then((shell) => shell.cancel());
 
 /** Show a screen, loading it first if needed. */
-export const openScreen = (name, state) => shellPage?.then((shell) => shell.open(name, state));
+export const openScreen = (name, state, query) => shellPage?.then((shell) => shell.open(name, state, query));
 
 /** Leave for a page outside the shell. */
 export const leaveTo = (href) => {

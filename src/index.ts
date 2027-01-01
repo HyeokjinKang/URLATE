@@ -372,7 +372,7 @@ app.get("/logout", logoutLimiter, (req, res) => {
   res.redirect(`${config.project.api}/auth/logout?redirect=true`);
 });
 
-/** Page that holds the song select and play screens in frames, starting with the given one. */
+/** Page that holds the switchable screens in frames, starting with the given one. */
 const renderShell = (screen: string) => (req: Request, res: Response) => {
   res.render("shell", {
     screen,
@@ -383,6 +383,8 @@ const renderShell = (screen: string) => (req: Request, res: Response) => {
 
 app.get("/game", gateLimiter, requireAuth, resumeDesktopLogin, renderShell("game"));
 app.get("/play", gateLimiter, requireAuth, renderShell("play"));
+app.get("/editor", gateLimiter, requireAuth, renderShell("editor"));
+app.get("/test", gateLimiter, requireAuth, renderShell("test"));
 
 app.get("/frame/game", gateLimiter, requireAuth, async (req, res) => {
   res.render("game", {
@@ -401,13 +403,13 @@ app.get("/desktop", authPageLimiter, (req, res) => {
   });
 });
 
-app.get("/editor", gateLimiter, requireAuth, async (req, res) => {
+app.get("/frame/editor", gateLimiter, requireAuth, async (req, res) => {
   res.render("editor", {
     cspNonce: withPlayPageCsp(res),
   });
 });
 
-app.get("/test", gateLimiter, requireAuth, async (req, res) => {
+app.get("/frame/test", gateLimiter, requireAuth, async (req, res) => {
   res.render("player", {
     mode: "test",
     cspNonce: withPlayPageCsp(res),

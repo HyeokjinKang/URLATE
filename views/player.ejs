@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="/css/fonts.css" />
     <link rel="stylesheet" href="/css/montserrat.css" />
     <link rel="stylesheet" href="/css/pretendard.css" />
-    <% if (mode != "play") { %>
+    <% if (mode == "tutorial") { %>
     <link rel="stylesheet" href="/css/iziToast.min.css" />
     <link rel="stylesheet" href="/css/toast.css" />
     <link rel="stylesheet" href="/css/globalSocket.css" />
@@ -171,7 +171,7 @@
         retrying: "<%= __('record_retrying') %>",
         network: "<%= __('record_network') %>",
       };
-      <% } else { %>
+      <% } else if (mode == "tutorial") { %>
       const game = "<%= game %>";
       const alias = "<%= __('alias') %>".split(",");
       const socketi18n = {
@@ -192,7 +192,7 @@
       <% } %>
     </script>
     <script src="/lib/howler.min.js"></script>
-    <% if (mode != "play") { %>
+    <% if (mode == "tutorial") { %>
     <script src="/lib/socket.io.min.js"></script>
     <script src="/lib/iziToast.min.js"></script>
     <script type="module" src="/modules/socket.js"></script>
