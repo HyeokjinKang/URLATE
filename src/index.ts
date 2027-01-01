@@ -131,6 +131,9 @@ const gamePageCsp = (nonce: string) =>
     frame: "'none'",
   });
 
+const shellPageCsp = (nonce: string) =>
+  buildCsp(nonce, { img: [config.project.cdn], connect: [config.project.game, GAME_SOCKET], frame: "'self'" });
+
 const withCsp = (res: Response, policy: (nonce: string) => string): string => {
   const nonce = randomBytes(16).toString("base64");
   res.setHeader("Content-Security-Policy", policy(nonce));
@@ -140,6 +143,7 @@ const withCsp = (res: Response, policy: (nonce: string) => string): string => {
 const withAuthPageCsp = (res: Response, withGsi: boolean) => withCsp(res, (nonce) => authPageCsp(nonce, withGsi));
 const withGamePageCsp = (res: Response) => withCsp(res, gamePageCsp);
 const withPlayPageCsp = (res: Response) => withCsp(res, playPageCsp);
+const withShellPageCsp = (res: Response) => withCsp(res, shellPageCsp);
 
 /**
  * Own budget for the login/join screens, separate from gateLimiter. That one
@@ -368,7 +372,19 @@ app.get("/logout", logoutLimiter, (req, res) => {
   res.redirect(`${config.project.api}/auth/logout?redirect=true`);
 });
 
-app.get("/game", gateLimiter, requireAuth, resumeDesktopLogin, async (req, res) => {
+/** Page that holds the song select and play screens in frames, starting with the given one. */
+const renderShell = (screen: string) => (req: Request, res: Response) => {
+  res.render("shell", {
+    screen,
+    query: req.originalUrl.slice(req.path.length),
+    cspNonce: withShellPageCsp(res),
+  });
+};
+
+app.get("/game", gateLimiter, requireAuth, resumeDesktopLogin, renderShell("game"));
+app.get("/play", gateLimiter, requireAuth, renderShell("play"));
+
+app.get("/frame/game", gateLimiter, requireAuth, async (req, res) => {
   res.render("game", {
     cspNonce: withGamePageCsp(res),
   });
@@ -398,7 +414,7 @@ app.get("/test", gateLimiter, requireAuth, async (req, res) => {
   });
 });
 
-app.get("/play", gateLimiter, requireAuth, async (req, res) => {
+app.get("/frame/play", gateLimiter, requireAuth, async (req, res) => {
   res.render("player", {
     mode: "play",
     cspNonce: withPlayPageCsp(res),

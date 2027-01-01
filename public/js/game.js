@@ -44,7 +44,9 @@ const profileNameContainer = document.getElementById("profileNameContainer");
 const slowRate = 110 / 174;
 const fastRate = 174 / 110;
 
+import "../modules/toast.js";
 import { createBackdrop } from "../modules/backdrop.js";
+import { registerScreen, screenReady, prepareScreen, openScreen, leaveTo } from "../modules/screens.js";
 import { saveSettings, createVolumeControl } from "../modules/settings.js";
 import { escapeHtml, safeUrl, HIT_SOUNDS, hitSoundSrc, holdTickSoundSrc } from "../modules/utils.js";
 
@@ -139,6 +141,8 @@ let offsetSong = new Howl({
 });
 
 let songPlayTimeout;
+let playTimeout;
+let isHidden = false;
 
 const SELECT_SETTLE_MS = 200;
 const trackInfos = new Map();
@@ -298,7 +302,7 @@ const syncVisualizerRange = (volume) => {
 };
 
 const animationLooper = (time) => {
-  if (display != 1 && display != 6 && !backdrop.leaving) {
+  if (isHidden || (display != 1 && display != 6 && !backdrop.leaving)) {
     visualizerFrame = null;
     return;
   }
@@ -486,7 +490,6 @@ intro2video.addEventListener("ended", () => {
 document.addEventListener("DOMContentLoaded", () => {
   let initialize = new URLSearchParams(window.location.search).get("initialize");
   iniMode = initialize == null ? -1 : Number(initialize);
-  history.pushState("", null, null);
   setTimeout(() => {
     warningInner.style.opacity = "1";
   }, 1000);
@@ -558,7 +561,20 @@ document.addEventListener("DOMContentLoaded", () => {
               tracks = data.tracks;
               tracks.sort(sortAsName);
               if (!restoreSortSettings()) renderTracks();
-              loadTrackRecords();
+              loadTrackRecords()
+                .then(() => {
+                  if (iniMode == -1) return;
+                  loaded++;
+                  if (loaded == LOAD_STEPS) {
+                    loaded = -1;
+                    gameLoaded();
+                  }
+                })
+                .catch((error) => {
+                  alert(`Error occurred.\n${error}`);
+                  console.error(`Error occurred.\n${error}`);
+                  location.reload();
+                });
               Howler.volume(settings.sound.volume.master * settings.sound.volume.music);
               intro1video.volume = settings.sound.volume.master * settings.sound.volume.music;
               intro2video.volume = settings.sound.volume.master * settings.sound.volume.music;
@@ -573,7 +589,7 @@ document.addEventListener("DOMContentLoaded", () => {
             location.reload();
           });
       } else {
-        window.location.href = "/logout";
+        leaveTo("/logout");
       }
     })
     .catch((error) => {
@@ -721,7 +737,7 @@ const loadTrackRecords = () => {
     maxcombo: 0,
   });
 
-  fetch(`${api}/trackRecords/${encodeURIComponent(username)}`, {
+  return fetch(`${api}/trackRecords/${encodeURIComponent(username)}`, {
     method: "GET",
     credentials: "include",
   })
@@ -746,18 +762,6 @@ const loadTrackRecords = () => {
         }
         updateTrackItem(i);
       });
-      if (iniMode != -1) {
-        loaded++;
-        if (loaded == LOAD_STEPS) {
-          loaded = -1;
-          gameLoaded();
-        }
-      }
-    })
-    .catch((error) => {
-      alert(`Error occurred.\n${error}`);
-      console.error(`Error occurred.\n${error}`);
-      location.reload();
     });
 };
 
@@ -831,9 +835,8 @@ const songSelected = (n) => {
       localStorage.songName = tracks[songSelection].fileName;
       saveSelectPreferences(true);
       localStorage.record = trackRecords[songSelection][difficultySelection].record;
-      setTimeout(() => {
-        window.location.href = `${url}/play`;
-      }, 2000);
+      prepareScreen("play", { settings });
+      playTimeout = setTimeout(() => openScreen("play", { settings }), 2000);
     }
     loadingHide();
     return;
@@ -1022,6 +1025,7 @@ const gameLoaded = () => {
   };
   if (window.requestIdleCallback) requestIdleCallback(preloadAlbums);
   else setTimeout(preloadAlbums, 1000);
+  screenReady();
 };
 
 Pace.on("done", () => {
@@ -1049,7 +1053,7 @@ Pace.on("done", () => {
 const loadProfileSong = () => {
   profileSong.once("load", () => {
     if (display == 15 || display == 16) startProfileSong();
-    else profileSong.play();
+    else if (!isHidden) profileSong.play();
   });
   profileSong.load();
   profileSong._sounds.forEach((s) => {
@@ -1280,7 +1284,7 @@ const menuSelected = (n) => {
     document.getElementsByClassName("tracksSelection")[0].classList.add("selected");
   } else if (n == 1) {
     //editor
-    window.location.href = `${url}/editor`;
+    leaveTo(`${url}/editor`);
   } else if (n == 2) {
     //advanced
     display = 3;
@@ -1528,11 +1532,11 @@ const fadeRate = (track, start, end, duration, time) => {
 
 const langChanged = (e) => {
   if (e.value == lang) return;
-  window.location.href = `${url}/${encodeURIComponent(e.value)}`;
+  leaveTo(`${url}/${encodeURIComponent(e.value)}`);
 };
 
 const logout = () => {
-  window.location.href = "/logout";
+  leaveTo("/logout");
 };
 
 const bannerToggle = (n) => {
@@ -2044,15 +2048,17 @@ const renderMasterVolume = () => {
   }
 };
 
+const renderVolumes = () => {
+  renderMasterVolume();
+  sliderFillAll();
+  Howler.volume(settings.sound.volume.master * settings.sound.volume.music);
+  intro1video.volume = settings.sound.volume.master * settings.sound.volume.music;
+  intro2video.volume = settings.sound.volume.master * settings.sound.volume.music;
+};
+
 const volumeControl = createVolumeControl({
   getSettings: () => settings,
-  render: () => {
-    renderMasterVolume();
-    sliderFillAll();
-    Howler.volume(settings.sound.volume.master * settings.sound.volume.music);
-    intro1video.volume = settings.sound.volume.master * settings.sound.volume.music;
-    intro2video.volume = settings.sound.volume.master * settings.sound.volume.music;
-  },
+  render: renderVolumes,
   keepOpen: ":hover, :focus-within",
   onSaveFailed: () => location.reload(),
 });
@@ -2306,14 +2312,59 @@ window.addEventListener("blur", () => {
   shiftDown = false;
 });
 
-window.onpopstate = () => {
-  if (display != 0) {
-    displayClose();
-    history.pushState("anotherAwesomeState", null, null);
-  } else {
-    history.back();
-  }
+/* ---- Switching to and from the play screen ------------------------------ */
+
+const playSelectedSong = () => {
+  const song = getSong(songSelection);
+  if (!song) return;
+  const start = () => {
+    if (isHidden || getSong(songSelection) != song) return;
+    song.play();
+    song.fade(0, 1, 500);
+  };
+  song.stop();
+  if (song.state() == "loaded") start();
+  else song.once("load", start);
 };
+
+const refreshRecords = async () => {
+  try {
+    await loadTrackRecords();
+  } catch (error) {
+    console.error(`Failed to refresh the records.\n${error}`);
+    return;
+  }
+  updateDetails(songSelection);
+  updateRanks();
+};
+
+registerScreen({
+  show: (state, settled) => {
+    isHidden = false;
+    clearTimeout(playTimeout);
+    if (state) {
+      settings = state.settings;
+      renderVolumes();
+    }
+    display = 1;
+    document.getElementById("selectInnerContainer").classList.remove("fadeOut");
+    backdrop.stay();
+    startVisualizer();
+    playSelectedSong();
+    settled.then(refreshRecords);
+  },
+  hide: () => {
+    isHidden = true;
+    songs.forEach((song) => song.stop());
+    themeSong.stop();
+    profileSong.pause();
+  },
+  back: () => {
+    if (display == 0) return false;
+    displayClose();
+    return true;
+  },
+});
 
 // Delegated click handlers, keyed by each element's data-action attribute.
 
@@ -2322,7 +2373,7 @@ const clickActions = {
   bannerToggle: (arg) => bannerToggle(Number(arg)),
   difficultySelected: (arg) => difficultySelected(Number(arg)),
   displayClose,
-  goTutorial: () => (window.location.href = `${url}/tutorial`),
+  goTutorial: () => leaveTo(`${url}/tutorial`),
   hitSoundPreview,
   infoScreen,
   intro1skip,
