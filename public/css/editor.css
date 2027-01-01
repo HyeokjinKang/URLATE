@@ -466,8 +466,7 @@ body {
 
 #songList {
   width: 26vw;
-  height: 40vh;
-  margin-bottom: 3vh;
+  height: 46vh;
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
@@ -511,21 +510,6 @@ body {
   max-width: 35%;
   font-size: 1.5vh;
   color: #999;
-}
-
-#songSelectButton {
-  width: 8vw;
-  height: 4vh;
-  border: 1px solid #bbb;
-  color: #555;
-  font-family: inherit;
-  font-size: 1.7vh;
-  font-weight: 500;
-  background-color: white;
-}
-
-#songSelectButton:hover {
-  background-color: #f0f0f0;
 }
 
 #gotoGame,

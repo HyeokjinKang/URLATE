@@ -242,7 +242,7 @@ document.addEventListener("DOMContentLoaded", () => {
 const createSongRow = (track, index) => {
   const row = document.createElement("div");
   row.className = "songRow clickable";
-  row.dataset.action = "chooseSong";
+  row.dataset.action = "openSong";
   row.dataset.arg = index;
   for (const key of ["name", "producer"]) {
     const text = document.createElement("span");
@@ -3445,7 +3445,6 @@ const clickActions = {
   changeNote,
   changeRate,
   changeSplit,
-  chooseSong: (arg) => chooseSong(Number(arg)),
   deleteElement,
   elementCopy,
   elementPaste,
@@ -3454,10 +3453,13 @@ const clickActions = {
   gotoMainConfirm: () => gotoMain(true),
   loadEditor,
   newEditor,
+  openSong: (arg) => {
+    chooseSong(Number(arg));
+    songSelected();
+  },
   save,
   setTimelineFilter,
   songPlayPause,
-  songSelected,
   stopBtn,
   test: () => test(false),
   autoTest: () => test(true),
