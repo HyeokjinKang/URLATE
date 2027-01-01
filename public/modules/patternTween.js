@@ -66,6 +66,40 @@ export default class PatternTween {
   }
 
   /**
+   * Patterns in a form that can be stored as JSON without losing which elements are the same.
+   * @param {object[]} patterns
+   * @returns {{patterns: object[], ids: number[][][]}}
+   */
+  dump(patterns) {
+    const numbers = new Map();
+    const numberOf = (element) => {
+      const id = this.ids.get(element) ?? element;
+      if (!numbers.has(id)) numbers.set(id, numbers.size);
+      return numbers.get(id);
+    };
+    return { patterns, ids: patterns.map((pattern) => ELEMENT_KEYS.map((key) => pattern[key].map(numberOf))) };
+  }
+
+  /**
+   * Take back patterns from `dump`.
+   * @param {{patterns: object[], ids: number[][][]}} dumped
+   * @returns {object[]}
+   */
+  load({ patterns, ids }) {
+    const symbols = new Map();
+    patterns.forEach((pattern, i) => {
+      ELEMENT_KEYS.forEach((key, v1) => {
+        pattern[key].forEach((element, j) => {
+          const number = ids[i][v1][j];
+          if (!symbols.has(number)) symbols.set(number, Symbol());
+          this.ids.set(element, symbols.get(number));
+        });
+      });
+    });
+    return patterns;
+  }
+
+  /**
    * Start easing every element whose values differ between two states of the pattern.
    * @param {object} before
    * @param {object} after

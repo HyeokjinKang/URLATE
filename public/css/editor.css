@@ -1,8 +1,6 @@
 body {
   line-height: 1.2;
-  background: #eee url(/images/backgrounds/editor.webp);
-  background-size: 130vw;
-  background-repeat: repeat;
+  background: #eee;
   width: 100vw;
   height: 100vh;
   cursor: var(--cursor-default);
@@ -18,6 +16,14 @@ body {
   user-select: none;
 }
 
+#background {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
 .pace {
   pointer-events: none;
   -webkit-user-select: none;
@@ -26,6 +32,10 @@ body {
 }
 
 .pace-inactive {
+  display: none;
+}
+
+.prepared .pace {
   display: none;
 }
 

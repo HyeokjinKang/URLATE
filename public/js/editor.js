@@ -1,5 +1,17 @@
-/* global Howler, Howl, iziToast, url, api, cdn, syncAlert, timeAlert, copiedText, editori18n */
+/* global Howler, Howl, url, api, cdn, syncAlert, timeAlert, copiedText, editori18n */
 import { renderVolume, createVolumeControl } from "../modules/settings.js";
+import {
+  shellPage,
+  registerScreen,
+  isPreparing,
+  screenReady,
+  screenState,
+  keepState,
+  keptState,
+  sharedImage,
+  openScreen,
+  leaveTo,
+} from "../modules/screens.js";
 let upperBound, lowerBound, isOffscreen, escapeHtml, hitSoundSrc, holdTickSoundSrc;
 let Factory, Updater, Renderer, getCos, getSin, calcAngleDegrees;
 let parsePattern, Timing, PATTERN_VERSION, GRADUAL_TRIGGERS;
@@ -37,6 +49,37 @@ const modulesReady = (async () => {
     console.error("Error occurred while loading modules: ", err);
   }
 })();
+
+let iziToast;
+shellPage?.then((shell) => {
+  iziToast = shell.iziToast;
+});
+
+/* ---- Background --------------------------------------------------------- */
+
+const BACKGROUND_WIDTH = 1.3; // In viewport widths.
+const backgroundCanvas = document.getElementById("background");
+let backgroundImage;
+
+const drawBackground = () => {
+  if (!backgroundImage) return;
+  backgroundCanvas.width = window.innerWidth * window.devicePixelRatio;
+  backgroundCanvas.height = window.innerHeight * window.devicePixelRatio;
+  const width = backgroundCanvas.width * BACKGROUND_WIDTH;
+  const height = (width * backgroundImage.naturalHeight) / backgroundImage.naturalWidth;
+  const ctx = backgroundCanvas.getContext("2d");
+  ctx.imageSmoothingQuality = "medium";
+  for (let y = 0; y < backgroundCanvas.height; y += height) ctx.drawImage(backgroundImage, 0, y, width, height);
+};
+
+const backgroundReady = sharedImage("/images/backgrounds/editor.webp")
+  .then((image) => {
+    backgroundImage = image;
+    drawBackground();
+  })
+  .catch((e) => console.warn(e));
+
+/* ---- Editor ------------------------------------------------------------- */
 
 const songSelectionContainer = document.getElementById("songSelectionContainer");
 const songList = document.getElementById("songList");
@@ -86,6 +129,7 @@ let settings,
   rate = 1,
   split = 2;
 let song;
+let songReady = Promise.resolve();
 let songIndex = 0,
   songCursor = -1;
 let mouseX = 0,
@@ -168,6 +212,10 @@ let hitBullets = new Set([]);
 let explodingBullets = new Set();
 
 let stopRenderFlag = false;
+let isHidden = isPreparing();
+document.documentElement.classList.toggle("prepared", isHidden);
+let isLeaving = false;
+let keptEditor = null;
 let autoPreviewToggle = false;
 let autoPreview = null;
 let autoClickedMs = -1;
@@ -212,24 +260,31 @@ const settingApply = () => {
   canvasContainer.style.cursor = denyCursor ? "" : "none";
 };
 
-document.addEventListener("DOMContentLoaded", () => {
+const loadAccount = async () => {
   const request = (path) =>
     fetch(`${api}/${path}`, { method: "GET", credentials: "include" }).then((res) => res.json());
-  Promise.all([request("user"), request("tracks"), modulesReady])
-    .then(([user, trackList]) => {
-      if (user.result != "success") {
-        window.location.href = "/logout";
-        return;
-      }
-      if (trackList.result != "success") {
-        alert("Failed to load song list.");
-        console.error("Failed to load song list.");
-        return;
-      }
-      tracks = trackList.tracks;
+  const [user, trackList] = await Promise.all([request("user"), request("tracks")]);
+  if (user.result != "success") {
+    leaveTo("/logout");
+    return null;
+  }
+  if (trackList.result != "success") {
+    alert("Failed to load song list.");
+    console.error("Failed to load song list.");
+    return null;
+  }
+  return { tracks: trackList.tracks, userName: user.user.nickname, settings: JSON.parse(user.user.settings) };
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  Promise.all([keptState(), screenState()])
+    .then(async ([kept, state]) => {
+      keptEditor = kept;
+      const [account] = await Promise.all([kept?.account ?? loadAccount(), modulesReady]);
+      if (!account) return;
+      ({ tracks, userName } = account);
+      settings = state?.settings ?? account.settings;
       songList.append(...tracks.map(createSongRow));
-      userName = user.user.nickname;
-      settings = JSON.parse(user.user.settings);
       initialize(true);
       settingApply();
     })
@@ -458,6 +513,10 @@ const songSelected = (isLoaded = false, isUnsaved = false) => {
       isTmlUpdateNeeded = true;
     },
   });
+  songReady = new Promise((resolve) => {
+    song.once("load", resolve);
+    song.once("loaderror", resolve);
+  });
   controlBtn.classList.add("timeline-play");
   controlBtn.classList.remove("timeline-pause");
   songName.innerText = pattern.information.track;
@@ -486,7 +545,7 @@ const songSelected = (isLoaded = false, isUnsaved = false) => {
   recordHistory();
   if (isUnsaved) markUnsaved();
   stopRenderFlag = false;
-  window.requestAnimationFrame(cntRender);
+  if (!isHidden) window.requestAnimationFrame(cntRender);
 };
 
 const toggleSettings = () => {
@@ -567,7 +626,7 @@ const initialize = (isFirstCalled) => {
   isTmlUpdateNeeded = true;
 
   if (isFirstCalled) {
-    fetch(`${cdn}/skins/${settings.editor.denySkin ? "Default" : settings.game.skin}.json`)
+    const skinReady = fetch(`${cdn}/skins/${settings.editor.denySkin ? "Default" : settings.game.skin}.json`)
       .then((res) => res.json())
       .then((data) => {
         skin = data;
@@ -592,12 +651,21 @@ const initialize = (isFirstCalled) => {
       console.warn(e);
     }
     if (storedAutoPreview == "true") toggleAutoPreview();
-    if (localStorage.pattern) {
+    if (isKeptCurrent(keptEditor)) {
+      restoreFileHandle();
+      restoreEditor(keptEditor);
+    } else if (localStorage.pattern) {
       restoreFileHandle();
       pattern = loadPattern(localStorage.pattern);
       chooseLoadedSong();
       songSelected(true, localStorage.patternUnsaved != "false");
     }
+    Promise.all([skinReady, songReady, backgroundReady])
+      .then(() => {
+        if (isHidden && song) cntRender();
+        return document.fonts.ready;
+      })
+      .then(screenReady);
   }
 };
 
@@ -1324,8 +1392,8 @@ const trackDestroyedBullets = (end) => {
 const viewIndex = (v1, i) => view.indexes[v1]?.[i] ?? i;
 
 const cntRender = () => {
-  if (!stopRenderFlag) window.requestAnimationFrame(cntRender);
-  else return;
+  if (stopRenderFlag) return;
+  if (!isHidden) window.requestAnimationFrame(cntRender);
   try {
     eraseCnt();
 
@@ -2543,8 +2611,11 @@ const changeRate = (dir = 1) => {
 };
 
 const test = (isAuto = shiftDown) => {
+  if (isLeaving) return;
+  isLeaving = true;
+  document.body.inert = true;
+  if (song.playing()) songPlayPause();
   localStorage.patternUnsaved = preventUnload;
-  preventUnload = false;
   let trackSettingsForm = settingsPropertiesTextbox;
   pattern.information.track = trackSettingsForm[0].value;
   pattern.information.producer = trackSettingsForm[1].value;
@@ -2556,7 +2627,8 @@ const test = (isAuto = shiftDown) => {
   if (isAuto) params.set("auto", "1");
   if (rate != 1) params.set("rate", rate);
   const query = params.toString();
-  window.location.href = `${url}/test${query ? `?${query}` : ""}`;
+  keepEditor();
+  openScreen("test", { settings }, query && `?${query}`);
 };
 
 const changeSplit = (isTriggeredByKey) => {
@@ -3140,12 +3212,80 @@ const isTypingTarget = (target) =>
     'textarea, select, [contenteditable="true"], input:not([type="button"]):not([type="checkbox"]):not([type="range"])',
   );
 
+const renderMasterVolume = () => {
+  renderVolume(volumeMaster, volumeMasterValue, settings.sound.volume.master);
+  Howler.volume(settings.sound.volume.master);
+};
+
 const volumeControl = createVolumeControl({
   getSettings: () => settings,
-  render: () => {
-    renderVolume(volumeMaster, volumeMasterValue, settings.sound.volume.master);
-    Howler.volume(settings.sound.volume.master);
+  render: renderMasterVolume,
+});
+
+/* ---- Switching to and from the test play screen ------------------------- */
+
+const keepEditor = () =>
+  keepState({
+    account: { tracks, userName, settings },
+    patterns: tween.dump([pattern, ...patternHistory]),
+    patternSeek,
+    isUnsaved: preventUnload,
+    songSeconds: song.seek(),
+    rate,
+    zoom,
+    scrollRow: scrollRow(),
+    split,
+    mode,
+    selectedValue,
+    toggles: [gridToggle, magnetToggle, metronomeToggle, circleToggle],
+    isSettingsOpened,
+    primary: selectedCntElement,
+    selected: elementKeys.map((key) => [...pattern[key].keys()].filter((i) => selection.has(pattern[key][i]))),
+  });
+
+/** False once another tab has replaced the stored pattern and file. */
+const isKeptCurrent = (kept) => !!kept && JSON.stringify(kept.patterns.patterns[0]) == localStorage.pattern;
+
+const restoreEditor = (kept) => {
+  const [current, ...states] = tween.load(kept.patterns);
+  pattern = current;
+  chooseLoadedSong();
+  songSelected(true, kept.isUnsaved);
+  patternHistory = states;
+  ({ patternSeek, rate, zoom, split, selectedValue } = kept);
+  timelineYLoc = -kept.scrollRow * tmlRowHeight();
+  document.getElementById("percentage").innerText = `${rate * 100}%`;
+  document.getElementById("split").innerText = `1/${split}`;
+  changeMode(kept.mode);
+  const toggles = [toggleGrid, toggleMagnet, toggleMetronome, toggleCircle];
+  [gridToggle, magnetToggle, metronomeToggle, circleToggle].forEach((isOn, i) => {
+    if (isOn != kept.toggles[i]) toggles[i]();
+  });
+  selection = new Set(kept.selected.flatMap((indexes, v1) => indexes.map((i) => pattern[elementKeys[v1]][i])));
+  selectedCntElement = kept.primary;
+  if (kept.primary.v1 !== "") changeSettingsMode(kept.primary.v1, kept.primary.v2, kept.primary.i);
+  if (kept.isSettingsOpened) toggleSettings();
+  songReady = songReady.then(() => {
+    song.rate(rate);
+    song.seek(kept.songSeconds);
+  });
+};
+
+registerScreen({
+  show: (state) => {
+    isHidden = false;
+    isTmlUpdateNeeded = true;
+    if (!settings) return;
+    if (state?.settings) settings.sound.volume = state.settings.sound.volume;
+    renderMasterVolume();
+    if (song) window.requestAnimationFrame(cntRender);
   },
+  hide: () => {
+    stopRenderFlag = true;
+    song?.stop();
+    return { state: { settings }, requests: [volumeControl.flush()] };
+  },
+  back: () => false,
 });
 
 const settingChanged = (e, v) => {
@@ -3261,6 +3401,7 @@ songList.addEventListener("mousemove", (e) => {
 });
 
 window.addEventListener("resize", () => {
+  drawBackground();
   initialize(false);
 });
 
@@ -3288,6 +3429,10 @@ document.addEventListener("keyup", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
+  if (isLeaving) {
+    e.preventDefault();
+    return;
+  }
   if (isSelectingSong()) {
     songSelectionKeydown(e);
     return;
@@ -3460,7 +3605,7 @@ const clickActions = {
   deleteElement,
   elementCopy,
   elementPaste,
-  goGame: () => (window.location.href = `${url}/game?initialize=0`),
+  goGame: () => leaveTo(`${url}/game?initialize=0`),
   gotoMain,
   gotoMainConfirm: () => gotoMain(true),
   loadEditor,

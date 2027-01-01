@@ -7,6 +7,7 @@ import {
   screenReady,
   screenState,
   prepareScreen,
+  cancelScreen,
   openScreen,
   leaveTo,
 } from "../modules/screens.js";
@@ -965,7 +966,7 @@ const calculateResult = () => {
     () => {
       scoreContainer.style.opacity = "1";
       scoreContainer.style.pointerEvents = "all";
-      if (mode == "play") prepareTimeout = setTimeout(() => prepareScreen("game"), RESULT_SETTLE_MS);
+      if (mode != "tutorial") prepareExit(RESULT_SETTLE_MS);
     },
     song.playing() ? 1000 : 2000,
   );
@@ -1517,6 +1518,7 @@ const openMenu = () => {
   isMenuOpened = true;
   menuContainer.style.display = "flex";
   song.pause();
+  if (mode == "test") prepareExit(MENU_SETTLE_MS);
 };
 
 const showResumePrompt = () => {
@@ -1543,6 +1545,7 @@ const unpause = () => {
 
 const resume = () => {
   if (isResumeBlocked()) return;
+  cancelExit();
   saveSettings(settings);
   menuContainer.style.display = "none";
   isMenuOpened = false;
@@ -1553,10 +1556,11 @@ const resume = () => {
 const retry = () => {
   if (isResultShowing) {
     if (mode == "play" && !autoPlay && localStorage.record < score) localStorage.record = score;
-    if (mode == "play") openScreen("play", { settings });
-    else location.reload();
+    if (mode == "tutorial") location.reload();
+    else openScreen(mode, { settings }, window.location.search);
     return;
   }
+  cancelExit();
   lockPointer();
   blackOverlayContainer.classList.add("show");
 
@@ -1633,7 +1637,7 @@ const completeTutorial = () =>
 
 const home = () => {
   if (mode == "play") {
-    returnToGame();
+    exit();
   } else if (mode == "test") {
     leaveTo(`${url}/game?initialize=0`);
   } else if (confirm(confirmExit)) {
@@ -1643,10 +1647,6 @@ const home = () => {
       })
       .catch((error) => alert(`Error occurred.\n${error}`));
   }
-};
-
-const editor = () => {
-  leaveTo(`${url}/editor${background == "0" ? "?background=0" : ""}`);
 };
 
 const finish = () => {
@@ -1663,18 +1663,32 @@ const volumeControl = createVolumeControl({
   render: renderMasterVolume,
 });
 
-/* ---- Switching to and from the song select screen ------------------------ */
+/* ---- Switching screens -------------------------------------------------- */
 
 const RESULT_SETTLE_MS = 1000;
+const MENU_SETTLE_MS = 300;
 let prepareTimeout;
 
-const returnToGame = () => {
+const exitScreen = () =>
+  mode == "test" ? ["editor", { settings }, background == "0" ? "?background=0" : ""] : ["game"];
+
+const prepareExit = (delay) => {
+  clearTimeout(prepareTimeout);
+  prepareTimeout = setTimeout(() => prepareScreen(...exitScreen()), delay);
+};
+
+const cancelExit = () => {
+  clearTimeout(prepareTimeout);
+  cancelScreen();
+};
+
+const exit = () => {
   if (menuAllowed && !isMenuOpened) openMenu();
   isPaused = true;
   menuAllowed = false;
   isReadyToStart = false;
   menuContainer.classList.add("leaving");
-  openScreen("game");
+  openScreen(...exitScreen());
 };
 
 registerScreen({
@@ -1693,7 +1707,7 @@ registerScreen({
     return { state: { settings }, requests: [submission, volumeControl.flush()] };
   },
   back: () => {
-    returnToGame();
+    exit();
     return true;
   },
 });
@@ -1830,8 +1844,8 @@ document.getElementById("loadingContainer").addEventListener("click", requestSta
 document.getElementById("retryButton").addEventListener("click", retry);
 document
   .getElementById("nextButton")
-  .addEventListener("click", mode == "test" ? editor : mode == "tutorial" ? finish : home);
-if (mode == "test") document.getElementById("backToEditor").addEventListener("click", editor);
+  .addEventListener("click", mode == "test" ? exit : mode == "tutorial" ? finish : home);
+if (mode == "test") document.getElementById("backToEditor").addEventListener("click", exit);
 document.getElementById("resume").addEventListener("click", resume);
 document.getElementById("retry").addEventListener("click", retry);
 document.getElementById("backToHome").addEventListener("click", home);
