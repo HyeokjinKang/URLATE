@@ -453,30 +453,62 @@ body {
 #songSelection {
   display: flex;
   align-items: center;
-  justify-content: center;
   flex-direction: column;
   background-color: white;
   border: 1px solid #bbb;
-  width: 25vw;
-  height: 30vh;
+  width: 30vw;
+  height: 60vh;
 }
 
-#songSelectBox {
-  text-align: center;
-  width: 20vw;
-  height: 5vh;
-  margin: 2vh;
-  background-color: #fff;
-  border: 1px solid #dedede;
-  filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.1));
+#songSelection h2 {
+  margin: 4.3vh 0 2.3vh;
 }
 
-.songSelectButton {
-  width: 5vw;
-  height: 3vh;
-  border: 1px solid #bbb;
-  margin-top: 2vh;
-  background-color: white;
+#songList {
+  width: 26vw;
+  height: 46vh;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.songRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 4.6vh;
+  margin-right: calc(1vw - 0.5vh);
+  padding: 0 0.8vw;
+  border-radius: 0.4vh;
+  color: #555;
+}
+
+#songList:not(:has(.songRow-cursor)) .songRow:hover {
+  background-color: #f0f0f0;
+}
+
+.songRow-cursor {
+  background-color: #e4e4e4;
+  color: #333;
+}
+
+.songRow-name,
+.songRow-producer {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.songRow-name {
+  max-width: 55%;
+  font-size: 1.7vh;
+  font-weight: 600;
+}
+
+.songRow-producer {
+  max-width: 35%;
+  font-size: 1.5vh;
+  color: #999;
 }
 
 #gotoGame,
