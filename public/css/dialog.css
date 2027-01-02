@@ -89,22 +89,18 @@
 /* ---- Choices ------------------------------------------------------------ */
 
 .dialogChoices {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(var(--rows), calc(32 * var(--unit)));
-  grid-auto-columns: 1fr;
-  column-gap: calc(8 * var(--unit));
+  max-height: min(calc(272 * var(--unit)), 60vh);
   margin-top: calc(14 * var(--unit));
-  overflow-x: auto;
-}
-
-.dialog:has(.dialogChoices) {
-  max-width: 92vw;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #5a5a5a transparent;
+  scrollbar-width: thin;
 }
 
 .dialogChoice {
   display: flex;
   align-items: center;
+  height: calc(32 * var(--unit));
   font-weight: 500;
   white-space: nowrap;
   cursor: var(--cursor-pointer);
@@ -116,6 +112,8 @@
   height: calc(28 * var(--unit));
   padding: 0 calc(10 * var(--unit));
   line-height: calc(28 * var(--unit));
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-radius: calc(8 * var(--unit));
   transition: background-color 0.15s;
 }

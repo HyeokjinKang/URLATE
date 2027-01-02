@@ -4,9 +4,7 @@
  */
 
 const FADE_MS = 250; // Must match the .dialog transition in dialog.css.
-const COLUMN_ROWS = 8;
-const CHOICE_STEPS = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -COLUMN_ROWS, ArrowRight: COLUMN_ROWS };
-const BUTTON_STEPS = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1 };
+const STEPS = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1 };
 const MOUSE_EVENTS = ["pointerdown", "mousedown", "click", "dblclick", "contextmenu"];
 
 const waiting = [];
@@ -66,7 +64,6 @@ const showNext = () => {
   if (choices.length) {
     choiceList.className = "dialogChoices";
     choiceList.setAttribute("role", "listbox");
-    choiceList.style.setProperty("--rows", Math.min(choices.length, COLUMN_ROWS));
     choiceList.append(...choiceElements);
     dialog.append(choiceList);
   }
@@ -79,7 +76,7 @@ const showNext = () => {
     choiceElements.forEach((element, i) => {
       element.setAttribute("aria-selected", i == index);
     });
-    choiceElements[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    choiceElements[index]?.scrollIntoView({ block: "nearest" });
   };
 
   const finish = (button) => {
@@ -98,12 +95,13 @@ const showNext = () => {
   };
 
   const step = (key) => {
-    const elements = choices.length ? choiceElements : buttonElements;
-    const current = choices.length ? choice : buttonElements.indexOf(document.activeElement);
-    const target = current == -1 ? 0 : current + (choices.length ? CHOICE_STEPS : BUTTON_STEPS)[key];
-    if (target == current || !elements[target]) return;
+    const isChoosing = choices.length > 0 && (key == "ArrowUp" || key == "ArrowDown");
+    const elements = isChoosing ? choiceElements : buttonElements;
+    const current = isChoosing ? choice : buttonElements.indexOf(document.activeElement);
+    const target = current == -1 ? 0 : current + STEPS[key];
+    if (!elements[target]) return;
     playSound("move");
-    if (choices.length) choose(target);
+    if (isChoosing) choose(target);
     else elements[target].focus();
   };
 
@@ -112,7 +110,7 @@ const showNext = () => {
   const keyPressed = (event) => {
     event.stopImmediatePropagation();
     if (event.ctrlKey || event.altKey || event.metaKey) return;
-    if (event.key in BUTTON_STEPS) {
+    if (event.key in STEPS) {
       event.preventDefault();
       step(event.key);
     } else if (event.key == "Enter") {
