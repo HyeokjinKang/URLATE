@@ -137,33 +137,22 @@
 /* ---- Windows download -------------------------------------------------- */
 
 .plate__windows {
-  margin-top: var(--space-sm);
-}
-
-.plate__download {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding-inline: var(--space-sm);
-  border: var(--rule-hair) solid var(--color-on-ink-rule);
-  border-radius: 20px;
-  color: var(--color-on-ink);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-decoration: none;
-  transition: border-color var(--dur-short) var(--ease-out);
-}
-
-.plate__download:hover {
-  border-color: var(--color-on-ink);
-}
-
-.plate__download-note {
-  margin: var(--space-2xs) 0 0;
+  margin: var(--space-sm) 0 0;
   font-size: var(--text-xs);
-  text-align: center;
+}
+
+.plate__windows a {
   color: var(--color-on-ink-muted);
+  text-decoration: none;
+  border-bottom: var(--rule-hair) solid var(--color-on-ink-rule);
+  transition:
+    color var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out);
+}
+
+.plate__windows a:hover {
+  color: var(--color-on-ink);
+  border-bottom-color: var(--color-on-ink);
 }
 
 @media (pointer: coarse) {
