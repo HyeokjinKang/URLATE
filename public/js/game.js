@@ -1202,7 +1202,6 @@ const fadeOutContainer = (id) => {
 
 const displayClose = () => {
   if (!loading && display > 0) {
-    uiSound.play("back");
     if (display == 1) {
       //PLAY
       clearTimeout(songPlayTimeout);
@@ -2126,6 +2125,7 @@ const volumeControl = createVolumeControl({
 
 const rankToggle = () => {
   if (isRankOpened) {
+    uiSound.play("back");
     displayClose();
   } else {
     showRank();
@@ -2483,11 +2483,9 @@ const SELECT_ACTIONS = [
   "changeProfile",
   "bannerToggle",
   "goTutorial",
-  "infoScreen",
   "logout",
   "menuSelected",
   "offsetSetting",
-  "optionScreen",
   "optionSelect",
   "profileScreen",
   "showProfile",
@@ -2497,7 +2495,6 @@ const SELECT_ACTIONS = [
 const SELF_SOUNDING_ACTIONS = [
   "autoPlayToggled",
   "difficultySelected",
-  "displayClose",
   "hitSoundPreview",
   "medalDescription",
   "rankToggle",
@@ -2505,21 +2502,22 @@ const SELF_SOUNDING_ACTIONS = [
   "textDisabled",
 ];
 const HOVER_ACTIONS = new Set([...SELECT_ACTIONS, ...SELF_SOUNDING_ACTIONS, "sortSelected"]);
-const SELECTED = ".optionSelected, .sortText.selected, .difficultySelected, .editable:not(.clickable)";
+const SILENT =
+  "#header [data-action], .iconKey, .optionSelected, .sortText.selected, .difficultySelected, .editable:not(.clickable)";
 
 // The offset and sync screens play a metronome to tap along to.
 const isCalibrating = () => display == 7 || display == 13;
 
 const playClickSound = (target) => {
   const { action } = target.dataset;
-  if (isCalibrating() || target.matches(SELECTED)) return;
+  if (isCalibrating() || target.matches(SILENT)) return;
   if (SELECT_ACTIONS.includes(action)) uiSound.play("select");
   else if (action == "sortSelected") uiSound.play("move");
 };
 
 uiSound.watchHover((target) => {
   const element = target.closest("[data-action]");
-  if (!element || isCalibrating() || element.matches(SELECTED)) return null;
+  if (!element || isCalibrating() || element.matches(SILENT)) return null;
   return HOVER_ACTIONS.has(element.dataset.action) ? element : null;
 });
 
