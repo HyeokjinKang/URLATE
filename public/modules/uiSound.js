@@ -26,7 +26,7 @@ export const createUiSound = (getSettings) => {
     try {
       await Promise.all(
         CUES.map(async (cue) => {
-          const res = await fetch(`/sounds/ui/${cue}.wav`);
+          const res = await fetch(`/sounds/ui/${cue}.ogg`);
           if (!res.ok) throw new Error(`${res.status} ${res.url}`);
           buffers[cue] = await Howler.ctx.decodeAudioData(await res.arrayBuffer());
         }),
