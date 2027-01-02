@@ -838,10 +838,12 @@ body.pointerLocked #volumeOverlay {
 /* ---- Result reveal ------------------------------------------------------ */
 
 #scoreInfoRank {
+  --angle: -32deg;
   --slash: #c0c0c0;
 }
 
 #scoreInfoRank[data-rank="SS"] {
+  --angle: -16deg;
   --slash: linear-gradient(to right, #eb65f7, #77b5f4, #30ffcd);
 }
 
@@ -875,7 +877,7 @@ body.pointerLocked #volumeOverlay {
   width: 240vw;
   height: 0.5vh;
   background: var(--slash);
-  rotate: -32deg;
+  rotate: var(--angle);
   opacity: 0;
 }
 
@@ -959,6 +961,14 @@ body.pointerLocked #volumeOverlay {
 
 .rankLower {
   --from: -636px, 397px;
+}
+
+[data-rank="SS"] .rankUpper {
+  --from: 721px, -207px;
+}
+
+[data-rank="SS"] .rankLower {
+  --from: -721px, 207px;
 }
 
 .rankCut {
@@ -1106,8 +1116,8 @@ body.pointerLocked #volumeOverlay {
     --shift: 0;
   }
 
-  .rankUpper,
-  .rankLower {
+  .rankMark .rankUpper,
+  .rankMark .rankLower {
     --from: 0, 0;
   }
 }
