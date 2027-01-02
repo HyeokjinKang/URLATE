@@ -2,6 +2,7 @@
 import { saveSettings, renderVolume, createVolumeControl } from "../modules/settings.js";
 import { createUiSound } from "../modules/uiSound.js";
 import { revealResult } from "../modules/resultReveal.js";
+import { drawTimingGraph } from "../modules/timingGraph.js";
 import { escapeHtml } from "../modules/utils.js";
 import {
   shellPage,
@@ -85,8 +86,8 @@ const floatingResumeContainer = document.getElementById("floatingResumeContainer
 const volumeMasterValue = document.getElementById("volumeMasterValue");
 const canvas = document.getElementById("componentCanvas");
 let ctx;
-const missCanvas = document.getElementById("missPointCanvas");
-const missCtx = missCanvas.getContext("2d");
+const timingCanvas = document.getElementById("timingCanvas");
+const timingCtx = timingCanvas.getContext("2d");
 const volumeMasterInput = document.getElementsByClassName("volumeMaster")[0];
 const medals = Array.from(document.getElementsByClassName("medal"));
 let Draw;
@@ -133,6 +134,7 @@ const FPS_INTERVAL_MS = 500;
 let frameCount = 0;
 let fps = 0;
 let missPoint = [];
+let timingHits = [];
 let sens = 1,
   skin,
   inputMode,
@@ -267,8 +269,9 @@ const initialize = (isFirstCalled) => {
     auto.setScale(autoScale());
   }
 
-  missCanvas.width = window.innerWidth * 0.2 * pixelRatio;
-  missCanvas.height = window.innerHeight * 0.05 * pixelRatio;
+  timingCanvas.width = timingCanvas.offsetWidth * pixelRatio;
+  timingCanvas.height = timingCanvas.offsetHeight * pixelRatio;
+  if (isResultShowing) drawTiming();
   if (mode == "play") rate = Math.min(2, Math.max(0.5, Number(localStorage.rate) || 1));
   else if (mode == "test") rate = parseFloat(query.get("rate")) || 1;
 
@@ -732,7 +735,7 @@ const cntRender = () => {
         judgeParticles.push(Factory.createJudge(pattern.patterns[i].x, pattern.patterns[i].y, judgeSkin, "Miss"));
         miss += pattern.patterns[i].value == 2 ? 2 : 1;
         showOverlay();
-        missPoint.push(seekMs);
+        missPoint.push({ ms: seekMs, isBullet: false });
         logEvent("miss", i, "Miss");
         keyInput.push({ judge: "Miss", key: "-", time: now });
       }
@@ -919,6 +922,9 @@ const resultClock = () => {
   return { lead: (Math.ceil(beats - 0.1) - beats) * beatMs, step: (beatMs / 4) * 2 ** octave };
 };
 
+const drawTiming = () =>
+  drawTimingGraph(timingCtx, { hits: timingHits, misses: missPoint, songMs: song.duration() * 1000 });
+
 const calculateResult = () => {
   if (isResultShowing) return;
   isResultShowing = true;
@@ -974,36 +980,7 @@ const calculateResult = () => {
       if (mode != "tutorial") prepareExit(RESULT_SETTLE_MS);
     },
   });
-  missCtx.beginPath();
-  missCtx.fillStyle = "#FFF";
-  missCtx.strokeStyle = "#FFF";
-  missCtx.lineWidth = 5;
-  missCtx.moveTo(0, missCanvas.height * 0.8);
-  missCtx.lineTo(missCanvas.width, missCanvas.height * 0.8);
-  missCtx.stroke();
-  let length = song.duration() * 1000;
-  missCtx.fillStyle = "#F00";
-  missCtx.strokeStyle = "#FFF";
-  missCtx.lineWidth = 2;
-  for (let i = 0; i < missPoint.length; i++) {
-    missCtx.beginPath();
-    missCtx.arc(
-      missCanvas.width * (missPoint[i] / length),
-      missCanvas.height * 0.8,
-      missCanvas.height * 0.1,
-      0,
-      2 * Math.PI,
-    );
-    missCtx.fill();
-    missCtx.stroke();
-  }
-  if (missPoint.length == 0) {
-    missCtx.fillStyle = "#FFF";
-    missCtx.font = UIFontNormal;
-    missCtx.textAlign = "right";
-    missCtx.textBaseline = "bottom";
-    missCtx.fillText("Perfect!", missCanvas.width - 10, missCanvas.height * 0.8 - 10);
-  }
+  drawTiming();
   if (mode == "tutorial") {
     completeTutorial().catch((error) => alert(`Error occurred.\n${error}`));
     return;
@@ -1224,7 +1201,7 @@ const sweepBullets = (time, songMs) => {
 
 const hitBullet = (i, pos, cursor, songMs) => {
   bullet++;
-  missPoint.push(songMs + visualSync);
+  missPoint.push({ ms: songMs + visualSync, isBullet: true });
   combo = 0;
   medalCheck(medal);
   destroyParticles.push(...Factory.createExplosions(pos.x, pos.y));
@@ -1270,6 +1247,11 @@ const compClicked = (event, isTyped, key, isWheel, label = keyLabel(key, isWheel
 
 const keyLabel = (key, isWheel) => (isWheel ? (key == 1 ? "↑" : "↓") : key != undefined ? key : "•");
 
+const addTimingHit = (judge, beats, targetBeat) => {
+  const ms = timing.msAt(beats);
+  timingHits.push({ ms: ms + offset + sync, deltaMs: (ms - timing.msAt(targetBeat)) / rate, judge });
+};
+
 const hitNote = (i, key, isWheel, beats, label = keyLabel(key, isWheel), seekMs) => {
   const pNote = pattern.patterns[i];
   const x = pNote.x;
@@ -1277,6 +1259,7 @@ const hitNote = (i, key, isWheel, beats, label = keyLabel(key, isWheel), seekMs)
   const judge = (pNote.value == 1 ? judgeWheelTiming : judgeTiming)(framesFrom(pNote.beat, beats));
   const timing = beats < pNote.beat ? "FAST" : "LATE";
   countJudge(judge);
+  addTimingHit(judge, beats, pNote.beat);
   if (pNote.value == 2) {
     grabbedNotes.add(i);
     keyPressing[key] = i;
@@ -1448,8 +1431,12 @@ const releaseHoldNote = (i, judge, beats, seekMs) => {
   grabbedNotes.delete(i);
   grabbedNotes.add(`${i}!`);
   countJudge(judge);
-  if (judge == "Miss") missPoint.push(song.seek() * 1000);
-  else clickParticles.push(Factory.createHoldRelease(note.x, note.y, judgeSkin, judge));
+  if (judge == "Miss") {
+    missPoint.push({ ms: song.seek() * 1000, isBullet: false });
+  } else {
+    addTimingHit(judge, beats, note.beat + note.duration);
+    clickParticles.push(Factory.createHoldRelease(note.x, note.y, judgeSkin, judge));
+  }
   const timing = beats < note.beat + note.duration ? "FAST" : "LATE";
   note.beat = beats - note.duration;
   addScore(judge, 2 / total);
@@ -1565,7 +1552,7 @@ const retry = () => {
   if (isResultShowing) {
     if (mode == "play" && !autoPlay && localStorage.record < score) localStorage.record = score;
     if (mode == "tutorial") location.reload();
-    else openScreen(mode, { settings }, window.location.search);
+    else leaveResult(mode, { settings }, window.location.search);
     return;
   }
   cancelExit();
@@ -1604,6 +1591,7 @@ const retry = () => {
     mouseClickedMs = -1;
     resultMs = 0;
     missPoint = [];
+    timingHits = [];
     comboAlertMs = 0;
     comboAlertCount = 0;
     keyInput = [];
@@ -1675,7 +1663,9 @@ const volumeControl = createVolumeControl({
 
 const RESULT_SETTLE_MS = 1000;
 const MENU_SETTLE_MS = 300;
+const RESULT_FADE_MS = 250;
 let prepareTimeout;
+let isLeavingResult = false;
 
 const exitScreen = () =>
   mode == "test" ? ["editor", { settings }, background == "0" ? "?background=0" : ""] : ["game"];
@@ -1690,7 +1680,26 @@ const cancelExit = () => {
   cancelScreen();
 };
 
+const leaveResult = async (...screen) => {
+  if (isLeavingResult) return;
+  isLeavingResult = true;
+  clearTimeout(prepareTimeout);
+  prepareScreen(...screen);
+  for (const sound of [song, resultEffect]) {
+    if (sound.playing()) sound.fade(sound.volume(), 0, RESULT_FADE_MS);
+    else sound.stop();
+  }
+  await new Promise((resolve) => setTimeout(resolve, RESULT_FADE_MS));
+  song.stop();
+  resultEffect.stop();
+  openScreen(...screen);
+};
+
 const exit = () => {
+  if (isResultShowing) {
+    leaveResult(...exitScreen());
+    return;
+  }
   if (menuAllowed && !isMenuOpened) openMenu();
   isPaused = true;
   menuAllowed = false;

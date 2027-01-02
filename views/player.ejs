@@ -30,9 +30,7 @@
         <div id="scoreAlbum"></div>
         <div id="scoreAlbumInfo">
           <span id="scoreTitle">Title</span>
-          <br />
           <span id="scoreArtist">Artist</span>
-          <br />
           <% if (mode == "test") { %>
           <span id="scoreDifficulty"><span id="scoreDifficultyNum">?</span> Testing Mode</span>
           <% } else { %>
@@ -40,10 +38,10 @@
             ><span id="scoreDifficultyNum">?</span> <span id="scoreDifficultyName"></span
           ></span>
           <% } %>
-          <br /><br />
-          <canvas id="missPointCanvas"></canvas>
-          <br />
-          <span id="missPoint">Miss Point</span>
+          <div id="timingGraph">
+            <canvas id="timingCanvas"></canvas>
+            <div id="timingLabels"><span>FAST</span><span>LATE</span></div>
+          </div>
         </div>
       </div>
       <div id="resultContainer">

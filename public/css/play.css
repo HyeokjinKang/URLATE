@@ -395,44 +395,58 @@ body.pointerLocked #volumeOverlay {
 }
 
 #scoreAlbumInformations {
+  box-sizing: border-box;
+  display: flex;
+  gap: 1.5vh;
   width: 100vw;
-  height: 24vh;
+  height: 30vh;
   padding: 3vh;
 }
 
 #scoreAlbum {
-  float: left;
-  width: 22vh;
-  height: 22vh;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 15vh;
+  height: 15vh;
   background-size: cover;
   background-position: center;
-  border: 1vh solid white;
-  filter: drop-shadow(0 0 0 10px rgba(0, 0, 0, 0.3));
+  border: 0.6vh solid white;
 }
 
 #scoreAlbumInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5vh;
+  min-width: 0;
+  height: 15vh;
   text-align: left;
-  padding-top: 1vh;
-  padding-left: 2vh;
-  float: left;
-  height: 22vh;
+}
+
+#scoreTitle,
+#scoreArtist {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.2;
 }
 
 #scoreTitle {
   color: #fff;
-  font-size: 5vh;
+  font-size: 3vh;
   font-weight: 600;
 }
 
 #scoreArtist {
   color: #f3f3f3;
-  font-size: 3vh;
+  font-size: 1.8vh;
   font-weight: 600;
 }
 
 #scoreDifficulty {
   color: #bebebe;
-  font-size: 2.5vh;
+  font-size: 1.8vh;
   font-weight: 400;
 }
 
@@ -440,16 +454,26 @@ body.pointerLocked #volumeOverlay {
   font-weight: 700;
 }
 
-#missPointCanvas {
-  height: 5vh;
-  width: 20vw;
+#timingGraph {
+  display: flex;
+  gap: 0.8vh;
+  height: 5.4vh;
+  margin-top: auto;
 }
 
-#missPoint {
-  color: #fff;
-  font-style: italic;
-  font-size: 2vh;
-  font-weight: 300;
+#timingCanvas {
+  width: min(42vh, 24vw);
+  height: 100%;
+}
+
+#timingLabels {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #bebebe;
+  font-size: 1.3vh;
+  font-weight: 500;
+  line-height: 1;
 }
 
 #resultContainer {
@@ -848,27 +872,26 @@ body.pointerLocked #volumeOverlay {
 }
 
 #scoreInfoRank[data-rank="S"] {
-  --cuts: 1;
   --slash: #faeb1f;
 }
 
 #scoreInfoRank[data-rank="A"] {
-  --cuts: 2;
+  --cuts: 1;
   --slash: #42e24f;
 }
 
 #scoreInfoRank[data-rank="B"] {
-  --cuts: 3;
+  --cuts: 2;
   --slash: #22c7f0;
 }
 
 #scoreInfoRank[data-rank="C"] {
-  --cuts: 4;
+  --cuts: 3;
   --slash: #f14b66;
 }
 
 #scoreInfoRank[data-rank="F"] {
-  --cuts: 5;
+  --cuts: 4;
 }
 
 #rankSlash {
@@ -990,11 +1013,6 @@ body.pointerLocked #volumeOverlay {
 .rankCut:nth-of-type(4),
 .rankTrail:nth-of-type(4) {
   --cut: 3;
-}
-
-.rankCut:nth-of-type(5),
-.rankTrail:nth-of-type(5) {
-  --cut: 4;
 }
 
 .rankTrail {
