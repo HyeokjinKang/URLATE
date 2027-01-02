@@ -554,6 +554,7 @@ p {
 
 #menuSide .menuSelector:active .fadeIconContainer {
   scale: 0.93;
+  transition-duration: 0.05s;
 }
 
 #selectShortcuts .settingsIcon {
@@ -593,6 +594,7 @@ p {
 }
 
 #selectShortcuts {
+  z-index: 1;
   position: fixed;
   top: 6vh;
   right: calc(5vw - 0.5vh);
@@ -2884,6 +2886,7 @@ input[type="number"] {
 /* ---- Press feedback ----------------------------------------------------- */
 
 .fadeIconContainer,
+.iconKey,
 .sortText,
 .syncStepperButton,
 #tutorialInfoBottom button {
@@ -2898,7 +2901,6 @@ input[type="number"] {
 .clickable:active:not(.menuSelector),
 .optionSelectors:active:not(.optionSelected),
 .optionButton:active,
-.syncStepperButton:active,
 .trackModsValue[data-action]:active,
 .difficulty:active,
 .sortText:active:not(.selected),
@@ -2908,7 +2910,8 @@ input[type="number"] {
   transition-duration: 0.05s;
 }
 
-.songSelectionContainer:active {
+.songSelectionContainer:active,
+#playCard:active #playCardInner {
   scale: 0.97;
   transition-duration: 0.05s;
 }

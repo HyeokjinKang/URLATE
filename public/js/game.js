@@ -2306,6 +2306,12 @@ const scrollEvent = (e) => {
   }
 };
 
+const pressShortcut = (action) => {
+  const button = document.querySelector(`#selectShortcuts [data-action=${action}]`);
+  pressElement(button);
+  button.click();
+};
+
 document.addEventListener("keydown", (e) => {
   let key = e.key.toLowerCase();
   if (key == "escape") {
@@ -2336,10 +2342,10 @@ document.addEventListener("keydown", (e) => {
       rankToggle();
     } else if (key == "f3") {
       e.preventDefault();
-      if (display == 1) profileScreen();
+      if (display == 1) pressShortcut("profileScreen");
     } else if (key == "f4" && !e.altKey) {
       e.preventDefault();
-      if (display == 1) optionScreen();
+      if (display == 1) pressShortcut("optionScreen");
     } else if (key == "/" || key == "?") {
       e.preventDefault();
       medalDescription();
