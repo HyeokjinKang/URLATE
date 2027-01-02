@@ -55,17 +55,17 @@ body {
 
 .mainIcon {
   filter: drop-shadow(0 0 10px rgba(50, 50, 50, 0.2));
-  height: 18vh;
+  height: 12vh;
 }
 
 .fadeIcon {
   position: absolute;
-  height: 18vh;
+  height: 12vh;
   opacity: 0;
   transition-duration: 0.2s;
 }
 
-.fadeIcon:hover {
+.menuSelector:hover .fadeIcon {
   opacity: 1;
 }
 
@@ -305,7 +305,7 @@ p {
   opacity: 1;
 }
 
-#profilePic {
+.profilePic {
   cursor: var(--cursor-pointer);
   height: 5vh;
   width: 5vh;
@@ -374,14 +374,207 @@ p {
 }
 
 .menuSelector {
-  width: 13vw;
+  display: flex;
+  text-align: left;
+  align-items: center;
+}
+
+.menuText {
   display: flex;
   flex-direction: column;
-  text-align: center;
-  align-items: center;
+  margin-left: 2.5vh;
+}
+
+#menuSide {
+  display: flex;
+  flex-direction: column;
   justify-content: center;
-  margin-left: 1vw;
-  margin-right: 1vw;
+  gap: 6vh;
+  margin-left: 4vw;
+}
+
+/* ---- Play card ---------------------------------------------------------- */
+
+#playCardInner {
+  position: relative;
+  box-sizing: border-box;
+  width: min(80vh, 58vw);
+  height: 44vh;
+  padding: 5vh;
+  justify-content: space-between;
+  align-items: center;
+  overflow: hidden;
+  color: #fff;
+  background-color: #000;
+  border-radius: 2vh;
+  box-shadow: 0 0 2vh rgba(70, 70, 70, 0.1);
+}
+
+#playCardInner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    circle at var(--light-x, 50%) var(--light-y, 50%),
+    rgba(255, 255, 255, 0.3),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+#playCard:hover #playCardInner::after {
+  opacity: 1;
+}
+
+#playCardBackdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.5;
+  transform: scale(1.4);
+  animation: playCardDrift 12s ease-in-out infinite alternate paused;
+}
+
+#menuContainer.active #playCardBackdrop {
+  animation-play-state: running;
+}
+
+@keyframes playCardDrift {
+  from {
+    transform: scale(1.4) rotate(-8deg);
+  }
+  to {
+    transform: scale(1.9) rotate(8deg);
+  }
+}
+
+#playCardLeft {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin-right: 3vh;
+}
+
+#playCardSong {
+  display: flex;
+  flex-direction: column;
+}
+
+#playCardTitle,
+#playCardArtist {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+#playCardTitle {
+  -webkit-line-clamp: 2;
+  font-size: 4vh;
+}
+
+#playCardArtist {
+  -webkit-line-clamp: 1;
+  font-size: 2vh;
+}
+
+#playCardMenu {
+  display: flex;
+  align-items: center;
+}
+
+#playCardIcon {
+  display: flex;
+}
+
+#playCard .menuTitle {
+  font-size: 5vh;
+}
+
+#playCardAlbum {
+  position: relative;
+  max-width: 50%;
+  max-height: 100%;
+  transform: translate(calc(var(--tilt-x, 0) * 0.8vh), calc(var(--tilt-y, 0) * 0.8vh));
+}
+
+/* ---- Menu motion -------------------------------------------------------- */
+
+#playCard,
+#menuSide .menuSelector {
+  opacity: 0;
+  translate: 8vw 0;
+  transition:
+    opacity 0.5s,
+    translate 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#playCard {
+  perspective: 120vh;
+  translate: -8vw 0;
+}
+
+#menuContainer.loaded #playCard,
+#menuContainer.loaded #menuSide .menuSelector {
+  opacity: 1;
+  translate: 0 0;
+}
+
+#menuContainer.loaded #menuSide .menuSelector:first-child {
+  transition-delay: 0.1s;
+}
+
+#menuContainer.loaded #menuSide .menuSelector:last-child {
+  transition-delay: 0.2s;
+}
+
+#menuSide .fadeIconContainer {
+  transition:
+    rotate 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+    scale 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+#menuSide .menuText {
+  transition: translate 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+#menuSide .menuSelector:hover .fadeIconContainer {
+  rotate: -6deg;
+  scale: 1.08;
+}
+
+#menuSide .menuSelector:hover .menuText {
+  translate: 1vh 0;
+}
+
+#menuSide .menuSelector:active .fadeIconContainer {
+  scale: 0.93;
+  transition-duration: 0.05s;
+}
+
+#selectShortcuts .settingsIcon {
+  transition: rotate 0.3s;
+}
+
+.settingsIcon:hover,
+#selectShortcuts .iconKey:hover .settingsIcon {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #playCard,
+  #menuSide .menuSelector {
+    translate: none;
+  }
+
+  #playCardBackdrop {
+    animation: none;
+  }
 }
 
 .clickable {
@@ -393,36 +586,36 @@ p {
   opacity: 0.7;
 }
 
-.closeBtn {
+.closeButton {
   z-index: 200;
   position: fixed;
   top: 6vh;
-  right: 5vw;
+  right: calc(5vw - 0.5vh);
 }
 
-.escKey {
-  z-index: 200;
+#selectShortcuts {
+  z-index: 1;
   position: fixed;
   top: 6vh;
-  right: calc(5vw + 3vh + 0.8vw);
-  height: 3vh;
-  box-sizing: border-box;
-  width: 5.6vh;
+  right: calc(5vw - 0.5vh);
   display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-montserrat);
-  font-size: 1.4vh;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: #9b9b9b;
-  border: 2px solid #ccc;
-  border-radius: 10px;
 }
 
-.escKeyLight {
-  color: rgba(255, 255, 255, 0.8);
+#selectShortcuts .line {
+  height: 1.6vh;
+  margin: 0.7vh 0.5vh;
   border-color: rgba(255, 255, 255, 0.6);
+}
+
+#selectShortcuts .settingsIcon {
+  filter: invert(1);
+}
+
+#selectShortcuts .profilePic {
+  box-sizing: border-box;
+  height: 3vh;
+  width: 3vh;
+  border-color: #fff;
 }
 
 .overlayTitle {
@@ -435,10 +628,6 @@ p {
   font-weight: 800;
   text-align: left;
   color: #333;
-}
-
-.rankCloseBtn {
-  z-index: 200;
 }
 
 .containers {
@@ -1452,22 +1641,9 @@ input[type="number"] {
   font-weight: 600;
 }
 
-.key {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-width: 5.6vh;
-  height: 3vh;
+.selectInfoTitleContainer .key {
   margin-left: 0.5vw;
-  padding: 0 0.6vw;
-  font-family: var(--font-montserrat);
-  font-size: 1.4vh;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: rgba(255, 255, 255, 0.8);
-  border: 2px solid rgba(255, 255, 255, 0.6);
-  border-radius: 10px;
+  font-size: 1.3vh;
 }
 
 .selectInfoContentsContainer {
@@ -2465,7 +2641,7 @@ input[type="number"] {
   z-index: 200;
   position: fixed;
   top: 6.7vh;
-  right: calc(5vw + 3vh + 0.8vw + 5.6vh + 1vw);
+  right: calc(6vw + 3.5vh);
   font-size: 1.6vh;
   line-height: 100%;
   color: #ffffffaa;
@@ -2702,6 +2878,7 @@ input[type="number"] {
 /* ---- Press feedback ----------------------------------------------------- */
 
 .fadeIconContainer,
+.iconKey,
 .sortText,
 .syncStepperButton,
 #tutorialInfoBottom button {
@@ -2726,7 +2903,8 @@ input[type="number"] {
   transition-duration: 0.05s;
 }
 
-.songSelectionContainer:active {
+.songSelectionContainer:active,
+#playCard:active #playCardInner {
   scale: 0.97;
   transition-duration: 0.05s;
 }

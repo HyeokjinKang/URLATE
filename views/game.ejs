@@ -11,10 +11,12 @@
     <link rel="stylesheet" href="/css/metropolis.css" />
     <link rel="stylesheet" href="/css/iziToast.min.css" />
     <link rel="stylesheet" href="/css/toast.css" />
+    <link rel="stylesheet" href="/css/key.css" />
     <link rel="stylesheet" href="/css/game.css" />
     <link rel="stylesheet" href="/css/cursors.css" />
     <link rel="shortcut icon" href="/images/favicon.ico" />
     <link rel="modulepreload" href="/modules/backdrop.js" />
+    <link rel="modulepreload" href="/modules/menuScene.js" />
     <link rel="modulepreload" href="/modules/screens.js" />
     <link rel="modulepreload" href="/modules/settings.js" />
     <link rel="modulepreload" href="/modules/toast.js" />
@@ -74,7 +76,7 @@
     </div>
     <div id="header">
       <div id="headerLeft">
-        <img src="" id="profilePic" data-action="profileScreen" />
+        <img src="" id="profilePic" class="profilePic" data-action="profileScreen" />
         <span id="name" class="metropolis" data-action="profileScreen">USERNAME</span>
       </div>
       <div id="headerRight">
@@ -84,9 +86,27 @@
           <a id="noticeText" target="_blank" rel="noopener noreferrer"></a>
           <div class="line"></div>
         </span>
-        <img src="/images/icons/info-circle.svg" class="icon clickable" data-action="infoScreen" />
+        <img
+          src="/images/icons/help-circle.svg"
+          class="icon clickable"
+          title="<%= __('about_title') %>"
+          data-action="menuSelected"
+          data-arg="3"
+        />
         <div class="line"></div>
-        <img src="/images/icons/settings.svg" class="icon clickable" data-action="optionScreen" />
+        <img
+          src="/images/icons/info-circle.svg"
+          class="icon clickable"
+          title="<%= __('credits') %>"
+          data-action="infoScreen"
+        />
+        <div class="line"></div>
+        <img
+          src="/images/icons/settings.svg"
+          class="icon clickable settingsIcon"
+          title="<%= __('settings') %>"
+          data-action="optionScreen"
+        />
       </div>
     </div>
     <div id="tutorialInformation" class="containers metropolis">
@@ -103,50 +123,62 @@
       </div>
     </div>
     <div id="menuContainer">
-      <div class="menuSelector clickable" data-action="menuSelected" data-arg="0">
-        <div class="fadeIconContainer">
-          <img src="/images/nav/play.webp" class="mainIcon" loading="lazy" />
-          <img src="/images/nav/play-active.webp" class="fadeIcon" loading="lazy" />
+      <div id="playCard" class="menuSelector clickable" data-action="menuSelected" data-arg="0">
+        <div id="playCardInner" class="fadeIconContainer">
+          <canvas id="playCardBackdrop"></canvas>
+          <div id="playCardLeft">
+            <div id="playCardSong" class="metropolis">
+              <span id="playCardTitle"></span>
+              <span id="playCardArtist"></span>
+            </div>
+            <div id="playCardMenu">
+              <div id="playCardIcon">
+                <img src="/images/nav/play.webp" class="mainIcon" loading="lazy" />
+                <img src="/images/nav/play-active.webp" class="fadeIcon" loading="lazy" />
+              </div>
+              <div class="menuText">
+                <span class="menuTitle"><%= __('play_title') %></span>
+                <span class="light menuSubtitle"><%= __('play_subtitle') %></span>
+              </div>
+            </div>
+          </div>
+          <img id="playCardAlbum" alt="" />
         </div>
-        <span class="menuTitle"><%= __('play_title') %></span>
-        <span class="light menuSubtitle"><%= __('play_subtitle') %></span>
       </div>
-      <div class="menuSelector clickable" data-action="menuSelected" data-arg="1">
-        <div class="fadeIconContainer">
-          <img src="/images/nav/editor.webp" class="mainIcon" loading="lazy" />
-          <img src="/images/nav/editor-active.webp" class="fadeIcon" loading="lazy" />
+      <div id="menuSide">
+        <div class="menuSelector clickable" data-action="menuSelected" data-arg="1">
+          <div class="fadeIconContainer">
+            <img src="/images/nav/editor.webp" class="mainIcon" loading="lazy" />
+            <img src="/images/nav/editor-active.webp" class="fadeIcon" loading="lazy" />
+          </div>
+          <div class="menuText">
+            <span class="menuTitle"><%= __('editor_title') %></span>
+            <span class="light menuSubtitle"><%= __('editor_subtitle') %></span>
+          </div>
         </div>
-        <span class="menuTitle"><%= __('editor_title') %></span>
-        <span class="light menuSubtitle"><%= __('editor_subtitle') %></span>
-      </div>
-      <div class="menuSelector clickable" data-action="menuSelected" data-arg="2">
-        <div class="fadeIconContainer">
-          <img src="/images/nav/rank.webp" class="mainIcon" loading="lazy" />
-          <img src="/images/nav/rank-active.webp" class="fadeIcon" loading="lazy" />
+        <div class="menuSelector clickable" data-action="menuSelected" data-arg="2">
+          <div class="fadeIconContainer">
+            <img src="/images/nav/rank.webp" class="mainIcon" loading="lazy" />
+            <img src="/images/nav/rank-active.webp" class="fadeIcon" loading="lazy" />
+          </div>
+          <div class="menuText">
+            <span class="menuTitle"><%= __('rank_title') %></span>
+            <span class="light menuSubtitle"><%= __('rank_subtitle') %></span>
+          </div>
         </div>
-        <span class="menuTitle"><%= __('rank_title') %></span>
-        <span class="light menuSubtitle"><%= __('rank_subtitle') %></span>
-      </div>
-      <div class="menuSelector clickable" data-action="menuSelected" data-arg="3">
-        <div class="fadeIconContainer">
-          <img src="/images/nav/info.webp" class="mainIcon" loading="lazy" />
-          <img src="/images/nav/info-active.webp" class="fadeIcon" loading="lazy" />
-        </div>
-        <span class="menuTitle"><%= __('about_title') %></span>
-        <span class="light menuSubtitle"><%= __('about_subtitle') %></span>
       </div>
     </div>
     <div id="selectContainer" class="containers metropolis">
       <canvas id="renderer"></canvas>
       <div id="selectInnerContainer">
-        <img
-          src="/images/icons/xmark-circle-ffffff.svg"
-          class="icon clickable closeBtn"
-          data-action="displayClose"
-          loading="lazy"
-        />
-        <span class="escKey escKeyLight">ESC</span>
-        <div id="selectContainerTopLeft">
+        <div id="selectShortcuts" data-morph-fade>
+          <%- include('partials/iconKey', { icon: '', iconClass: 'profilePic', key: 'F3', action: 'profileScreen', title: __('profile'), light: true }) %>
+          <div class="line"></div>
+          <%- include('partials/iconKey', { icon: '/images/icons/settings.svg', iconClass: 'icon settingsIcon', key: 'F4', action: 'optionScreen', title: __('settings'), light: true }) %>
+          <div class="line"></div>
+          <%- include('partials/iconKey', { icon: '/images/icons/xmark-circle-ffffff.svg', key: 'ESC', action: 'displayClose', light: true }) %>
+        </div>
+        <div id="selectContainerTopLeft" data-morph-fade>
           <img src="/images/ui/tracks.webp" id="tracks" loading="lazy" />
           <div id="tracksLine"></div>
           <span class="tracksSelection selected"> <strong>Official</strong> Pattern</span>
@@ -158,7 +190,7 @@
               <span id="selectTitle"></span>
               <span id="selectArtist"></span>
             </div>
-            <div id="selectContainerTitleRight">
+            <div id="selectContainerTitleRight" data-morph-fade>
               <span id="selectScore">SCORE</span>
               <span id="selectScoreValue"></span>
             </div>
@@ -167,12 +199,12 @@
             <div id="selectContainerAlbumLeft">
               <div id="selectAlbumContainer">
                 <img id="selectAlbum" />
-                <div id="starContainer">
+                <div id="starContainer" data-morph-fade>
                   <span id="selectStars">★★★★★☆☆☆☆☆</span>
                 </div>
               </div>
             </div>
-            <div id="selectContainerAlbumRight">
+            <div id="selectContainerAlbumRight" data-morph-fade>
               <span id="trackStats">TRACK STATISTICS</span>
               <div class="trackStatContainer">
                 <span><%= __('bullet_density') %></span>
@@ -222,11 +254,11 @@
               </div>
             </div>
           </div>
-          <div id="selectContainerInfo">
+          <div id="selectContainerInfo" data-morph-fade>
             <div class="selectInfo">
               <div class="selectInfoTitleContainer">
                 <span class="selectInfoTitle">DIFFICULTY</span>
-                <span class="key">TAB</span>
+                <kbd class="key keyLight">TAB</kbd>
               </div>
               <div class="selectInfoContentsContainer">
                 <div class="difficulty difficultySelected" data-action="difficultySelected" data-arg="0">
@@ -243,7 +275,7 @@
             <div class="selectInfo clickable" data-action="rankToggle">
               <div class="selectInfoTitleContainer">
                 <span class="selectInfoTitle">RANK</span>
-                <span class="key">F2</span>
+                <kbd class="key keyLight">F2</kbd>
               </div>
               <div class="selectInfoContentsContainer">
                 <span id="selectRank">-</span>
@@ -252,7 +284,7 @@
             <div class="selectInfo clickable" data-action="medalDescription">
               <div class="selectInfoTitleContainer">
                 <span class="selectInfoTitle">MEDAL</span>
-                <span class="key">?</span>
+                <kbd class="key keyLight">?</kbd>
               </div>
               <div class="selectInfoContentsContainer">
                 <img src="/images/icons/ap.svg" class="medals" id="goldMedal" loading="lazy" />
@@ -262,7 +294,7 @@
             </div>
           </div>
         </div>
-        <div id="selectContainerRight">
+        <div id="selectContainerRight" data-morph-fade>
           <div id="selectContainerRightTitles">
             <span class="sortText selected" data-action="sortSelected" data-arg="0"><%= __('sort_as_name') %></span>
             <span class="sortText" data-action="sortSelected" data-arg="1"><%= __('sort_as_producer') %></span>
@@ -282,12 +314,7 @@
                 <span id="selectRankTitle"><strong>R</strong>ANKING</span>
               </div>
               <div id="selectRankTitleRightContainer">
-                <img
-                  src="/images/icons/xmark-circle-ffffff.svg"
-                  class="icon clickable rankCloseBtn"
-                  data-action="displayClose"
-                  loading="lazy"
-                />
+                <%- include('partials/iconKey', { icon: '/images/icons/xmark-circle-ffffff.svg', key: 'ESC', action: 'displayClose', light: true }) %>
               </div>
             </div>
             <div class="selectRank">
@@ -301,13 +328,7 @@
       </div>
     </div>
     <div id="advancedContainer" class="containers">
-      <img
-        src="/images/icons/xmark-circle-000000.svg"
-        class="icon clickable closeBtn"
-        data-action="displayClose"
-        loading="lazy"
-      />
-      <span class="escKey">ESC</span>
+      <%- include('partials/closeButton') %>
       <h1 id="rankTitle" class="overlayTitle"><%= __('rank_title') %></h1>
       <table id="rankTable">
         <thead>
@@ -324,13 +345,7 @@
     </div>
     <div id="infoContainer" class="containers metropolis">
       <div id="infoProfileContainer" class="containers">
-        <img
-          src="/images/icons/xmark-circle-000000.svg"
-          class="icon clickable closeBtn"
-          data-action="displayClose"
-          loading="lazy"
-        />
-        <span class="escKey">ESC</span>
+        <%- include('partials/closeButton') %>
         <div id="infoProfileLeft">
           <img src="" id="infoProfileImg" loading="lazy" />
         </div>
@@ -342,13 +357,7 @@
           <div id="infoProfileBottom"></div>
         </div>
       </div>
-      <img
-        src="/images/icons/xmark-circle-000000.svg"
-        class="icon clickable closeBtn"
-        data-action="displayClose"
-        loading="lazy"
-      />
-      <span class="escKey">ESC</span>
+      <%- include('partials/closeButton') %>
       <img src="/images/brand/logo-lite-mark.webp" id="infoLogo" loading="lazy" />
       <br />
       <span id="license">
@@ -417,13 +426,7 @@
     </div>
     <div id="optionContainer" class="containers">
       <div id="offsetContainer" class="containers">
-        <img
-          src="/images/icons/xmark-circle-000000.svg"
-          class="icon clickable closeBtn"
-          data-action="displayClose"
-          loading="lazy"
-        />
-        <span class="escKey">ESC</span>
+        <%- include('partials/closeButton') %>
         <h1 id="offsetTitle" class="overlayTitle"><%= __('offset_setting') %></h1>
         <div class="syncLayout">
           <div class="optionCard syncPreview">
@@ -487,13 +490,7 @@
         </div>
       </div>
       <div id="visualSyncContainer" class="containers">
-        <img
-          src="/images/icons/xmark-circle-000000.svg"
-          class="icon clickable closeBtn"
-          data-action="displayClose"
-          loading="lazy"
-        />
-        <span class="escKey">ESC</span>
+        <%- include('partials/closeButton') %>
         <h1 id="visualSyncTitle" class="overlayTitle"><%= __('visual_sync_setting') %></h1>
         <div class="syncLayout">
           <div class="optionCard syncPreview">
@@ -553,13 +550,7 @@
           </div>
         </div>
       </div>
-      <img
-        src="/images/icons/xmark-circle-000000.svg"
-        class="icon clickable closeBtn"
-        data-action="displayClose"
-        loading="lazy"
-      />
-      <span class="escKey">ESC</span>
+      <%- include('partials/closeButton') %>
       <h1 id="optionHeading" class="overlayTitle"><%= __('settings') %></h1>
       <div id="optionElementsContainer">
         <div id="optionSelectorContainer">
@@ -689,7 +680,7 @@
           <div class="optionCard">
             <div class="optionCardHead">
               <p class="optionTitle"><%= __('volume') %></p>
-              <p class="optionNote"><%= __('sound_volume_tip') %></p>
+              <p class="optionNote"><%- __('sound_volume_tip').replace('Shift', '<kbd class="key">SHIFT</kbd>') %></p>
             </div>
             <div class="optionRow">
               <p class="optionSemiTitle"><%= __('volume_all') %></p>
@@ -1038,13 +1029,7 @@
       </div>
     </div>
     <div id="aboutContainer" class="containers metropolis">
-      <img
-        src="/images/icons/xmark-circle-000000.svg"
-        class="icon clickable closeBtn"
-        data-action="displayClose"
-        loading="lazy"
-      />
-      <span class="escKey">ESC</span>
+      <%- include('partials/closeButton') %>
       <div id="infoInnerContainer">
         <img src="/images/brand/logo-transparent.webp" id="infoImg" loading="lazy" />
         <p class="infoTitle"><%= __('info_game_title') %></p>
@@ -1083,13 +1068,7 @@
     </div>
     <div id="profileContainer" class="containers metropolis" data-action="showProfileBackground">
       <span id="profileDescription" data-action="noop"><%= __('profile_description') %></span>
-      <img
-        src="/images/icons/xmark-circle-ffffff.svg"
-        class="icon clickable closeBtn"
-        data-action="displayClose"
-        loading="lazy"
-      />
-      <span class="escKey escKeyLight">ESC</span>
+      <%- include('partials/closeButton', { light: true }) %>
       <div id="profileImageContainer"></div>
       <div id="profileNameContainer">
         <img

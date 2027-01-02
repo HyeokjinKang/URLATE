@@ -316,6 +316,15 @@ body.pointerLocked #volumeOverlay {
   background-color: #ffffff22;
 }
 
+.menuBtn .key {
+  margin-left: 0.8vw;
+  font-size: 1.5vh;
+}
+
+#menuVolume .key {
+  font-size: 1.4vh;
+}
+
 .resumeCount {
   font-size: 0.75em;
 }

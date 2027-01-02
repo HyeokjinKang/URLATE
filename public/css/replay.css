@@ -342,7 +342,10 @@ dd {
   gap: 6px;
 }
 
-#shortcutText {
+#shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
   margin-left: auto;
   color: var(--replay-muted);
 }
@@ -353,4 +356,8 @@ dd {
 
 #nextIssue::after {
   content: " ⟩";
+}
+
+#shortcuts .key {
+  font-size: 11px;
 }

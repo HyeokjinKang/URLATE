@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/css/montserrat.css" />
     <link rel="stylesheet" href="/css/pretendard.css" />
     <link rel="stylesheet" href="/css/metropolis.css" />
+    <link rel="stylesheet" href="/css/key.css" />
     <link rel="stylesheet" href="/css/editor.css" />
     <link rel="stylesheet" href="/css/volume.css" />
     <link rel="stylesheet" href="/css/cursors.css" />
@@ -34,7 +35,9 @@
       <div id="songSelectionContainer">
         <div id="songSelection">
           <span id="gotoMain" class="backText clickable" data-action="gotoMainConfirm"
-            ><img src="/images/icons/nav-arrow-left.svg" class="backIcon" /><%= __('cancel') %></span
+            ><img src="/images/icons/nav-arrow-left.svg" class="backIcon" /><%= __('cancel') %><kbd class="key"
+              >ESC</kbd
+            ></span
           >
           <h2>Select Song</h2>
           <div id="songList"></div>
@@ -49,129 +52,138 @@
           </div>
           <div class="helpBoxSpliter">
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></span>
+              <span class="helpKey"
+                ><kbd class="key">1</kbd> / <kbd class="key">2</kbd> / <kbd class="key">3</kbd></span
+              >
               <span class="helpDescription">Tool Selection</span>
             </div>
             <div class="helpKeyContainer">
               <span class="helpKey"
-                ><kbd class="ctrl">Ctrl</kbd> ( + <kbd class="shift">Shift</kbd> ) + <kbd>P</kbd></span
+                ><kbd class="key ctrl">Ctrl</kbd> ( + <kbd class="key shift">Shift</kbd> ) +
+                <kbd class="key">P</kbd></span
               >
               <span class="helpDescription">Test Play (Auto)</span>
             </div>
             <div class="helpKeyContainer">
               <span class="helpKey"
-                ><kbd class="ctrl">Ctrl</kbd> ( + <kbd class="shift">Shift</kbd> ) + <kbd>S</kbd></span
+                ><kbd class="key ctrl">Ctrl</kbd> ( + <kbd class="key shift">Shift</kbd> ) +
+                <kbd class="key">S</kbd></span
               >
               <span class="helpDescription">Save (As)</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>T</kbd></span>
+              <span class="helpKey"><kbd class="key">T</kbd></span>
               <span class="helpDescription">Toggle Magnet</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>G</kbd></span>
+              <span class="helpKey"><kbd class="key">G</kbd></span>
               <span class="helpDescription">Toggle Grid</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>B</kbd></span>
+              <span class="helpKey"><kbd class="key">B</kbd></span>
               <span class="helpDescription">Toggle Metronome</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>A</kbd></span>
+              <span class="helpKey"><kbd class="key">A</kbd></span>
               <span class="helpDescription">Toggle Auto Preview</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>C</kbd></span>
+              <span class="helpKey"><kbd class="key">C</kbd></span>
               <span class="helpDescription">Toggle Circle Grid</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>Esc</kbd></span>
+              <span class="helpKey"><kbd class="key">Esc</kbd></span>
               <span class="helpDescription">Stop</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>Space</kbd> or <kbd>K</kbd></span>
+              <span class="helpKey"><kbd class="key">Space</kbd> or <kbd class="key">K</kbd></span>
               <span class="helpDescription">Play/Pause</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd class="noItalic">&lt;</kbd> <kbd class="noItalic">&gt;</kbd></span>
+              <span class="helpKey"><kbd class="key">&lt;</kbd> <kbd class="key">&gt;</kbd></span>
               <span class="helpDescription">Playback Speed</span>
             </div>
             <div class="helpKeyContainer">
               <span class="helpKey"
-                ><kbd class="alt">Alt</kbd> + <kbd class="noItalic">←</kbd> <kbd class="noItalic">→</kbd></span
+                ><kbd class="key alt">Alt</kbd> + <kbd class="key">←</kbd> <kbd class="key">→</kbd></span
               >
               <span class="helpDescription">Move Selected by Division</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey">( <kbd class="shift">Shift</kbd> + ) <kbd class="noItalic">/</kbd></span>
+              <span class="helpKey">( <kbd class="key shift">Shift</kbd> + ) <kbd class="key">/</kbd></span>
               <span class="helpDescription">Cycle Beat Division</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey">( <kbd class="shift">Shift</kbd> + ) <kbd>Tab</kbd></span>
+              <span class="helpKey">( <kbd class="key shift">Shift</kbd> + ) <kbd class="key">Tab</kbd></span>
               <span class="helpDescription">Cycle Timeline Filter</span>
             </div>
           </div>
           <div class="helpBoxSpliter">
             <div class="helpKeyContainer">
               <span class="helpKey"
-                ><kbd class="ctrl">Ctrl</kbd> / <kbd class="shift">Shift</kbd> + <span class="helpMotion">Click</span> /
-                <span class="helpMotion">Drag</span></span
+                ><kbd class="key ctrl">Ctrl</kbd> / <kbd class="key shift">Shift</kbd> +
+                <span class="helpMotion">Click</span> / <span class="helpMotion">Drag</span></span
               >
               <span class="helpDescription">Multi Select</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd class="ctrl">Ctrl</kbd> + <kbd>C</kbd> <kbd>X</kbd> <kbd>V</kbd></span>
+              <span class="helpKey"
+                ><kbd class="key ctrl">Ctrl</kbd> + <kbd class="key">C</kbd> <kbd class="key">X</kbd>
+                <kbd class="key">V</kbd></span
+              >
               <span class="helpDescription">Copy / Cut / Paste</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd class="ctrl">Ctrl</kbd> + <kbd>A</kbd> <kbd>D</kbd></span>
+              <span class="helpKey"
+                ><kbd class="key ctrl">Ctrl</kbd> + <kbd class="key">A</kbd> <kbd class="key">D</kbd></span
+              >
               <span class="helpDescription">Select All / Duplicate</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd class="del">Del</kbd></span>
+              <span class="helpKey"><kbd class="key del">Del</kbd></span>
               <span class="helpDescription">Delete</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd class="alt">Alt</kbd></span>
+              <span class="helpKey"><kbd class="key alt">Alt</kbd></span>
               <span class="helpDescription">Change Element</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>J</kbd> <kbd>L</kbd></span>
+              <span class="helpKey"><kbd class="key">J</kbd> <kbd class="key">L</kbd></span>
               <span class="helpDescription">Seek by Beat</span>
             </div>
             <div class="helpKeyContainer">
               <span class="helpKey"
-                ><kbd class="noItalic">←</kbd> <kbd class="noItalic">→</kbd> or
-                <span class="helpMotion">Scroll</span></span
+                ><kbd class="key">←</kbd> <kbd class="key">→</kbd> or <span class="helpMotion">Scroll</span></span
               >
               <span class="helpDescription">Seek Horizontally</span>
             </div>
             <div class="helpKeyContainer">
               <span class="helpKey"
-                ><kbd class="noItalic">↑</kbd> <kbd class="noItalic">↓</kbd> or <kbd class="shift">Shift</kbd> +
+                ><kbd class="key">↑</kbd> <kbd class="key">↓</kbd> or <kbd class="key shift">Shift</kbd> +
                 <span class="helpMotion">Scroll</span></span
               >
               <span class="helpDescription">Seek Vertically</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>R</kbd></span>
+              <span class="helpKey"><kbd class="key">R</kbd></span>
               <span class="helpDescription">Origin Reflection</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>H</kbd></span>
+              <span class="helpKey"><kbd class="key">H</kbd></span>
               <span class="helpDescription">Horizontal Reflection</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd>V</kbd></span>
+              <span class="helpKey"><kbd class="key">V</kbd></span>
               <span class="helpDescription">Vertical Reflection</span>
             </div>
             <div class="helpKeyContainer">
-              <span class="helpKey"><kbd class="noItalic">−</kbd> <kbd class="noItalic">+</kbd></span>
+              <span class="helpKey"><kbd class="key">−</kbd> <kbd class="key">+</kbd></span>
               <span class="helpDescription">Timeline Zoom</span>
             </div>
             <div class="helpKeyContainer">
               <span class="helpKey"
-                ><kbd class="ctrl">Ctrl</kbd> ( + <kbd class="shift">Shift</kbd> ) + <kbd>Z</kbd></span
+                ><kbd class="key ctrl">Ctrl</kbd> ( + <kbd class="key shift">Shift</kbd> ) +
+                <kbd class="key">Z</kbd></span
               >
               <span class="helpDescription">Undo (Redo)</span>
             </div>

@@ -46,6 +46,7 @@ const fastRate = 174 / 110;
 
 import "../modules/toast.js";
 import { createBackdrop } from "../modules/backdrop.js";
+import { createMenuScene, morphPlayCard, paintCardBackdrop } from "../modules/menuScene.js";
 import { registerScreen, isPreparing, screenReady, prepareScreen, openScreen, leaveTo } from "../modules/screens.js";
 import { saveSettings, createVolumeControl } from "../modules/settings.js";
 import { createUiSound, pressElement } from "../modules/uiSound.js";
@@ -56,6 +57,8 @@ let loadedVsync = true;
 let offsetCtx;
 let profileSong;
 let display = -1;
+let screenBehind = 0;
+const fadeOutTimers = new Map();
 let profileid;
 let username = "";
 let picture;
@@ -71,6 +74,7 @@ let loaded = 0;
 const LOAD_STEPS = 3;
 let paceLoaded = 0;
 let songSelection = -1;
+let menuTrack = null;
 let difficultySelection = 0;
 let difficulties = [1, 5, 10];
 let bulletDensities = [10, 50, 100];
@@ -198,6 +202,13 @@ const updateScaleWarning = () => {
 };
 
 window.addEventListener("resize", updateScaleWarning);
+
+const updateProfilePic = (src, isExplicit) => {
+  document.querySelectorAll(".profilePic").forEach((e) => {
+    e.src = src;
+    e.classList.toggle("blur", isExplicit);
+  });
+};
 
 const settingApply = () => {
   uiSound.load();
@@ -546,8 +557,7 @@ document.addEventListener("DOMContentLoaded", () => {
         username = data.nickname;
         tutorial = data.tutorial;
         picture = data.picture;
-        document.getElementById("profilePic").src = picture;
-        if (data.explicit % 2 == 1) document.getElementById("profilePic").classList.add("blur");
+        updateProfilePic(picture, data.explicit % 2 == 1);
         document.getElementById("name").textContent = username;
         document.getElementById("optionName").textContent = username;
         langSelector.value = lang;
@@ -819,6 +829,9 @@ const loadSelectedTrack = () => {
     });
 };
 
+// 7: offset, 13: visual sync, 15: own profile
+const isSongCovered = () => [7, 13, 15].includes(display);
+
 const songSelected = (n) => {
   loadingShow();
   if (songSelection == n) {
@@ -872,7 +885,7 @@ const songSelected = (n) => {
         targetSong.play();
       } else {
         targetSong.once("load", () => {
-          if (tracks[songSelection] == track) targetSong.play();
+          if (tracks[songSelection] == track && !isSongCovered() && !targetSong.playing()) targetSong.play();
         });
       }
     }, SELECT_SETTLE_MS);
@@ -985,11 +998,31 @@ const numberWithCommas = (x) => {
   return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 };
 
+const menuScene = createMenuScene(document.getElementById("menuContainer"), () => display == 0 && !isHidden);
+
+document.getElementById("playCardAlbum").addEventListener("load", (e) => {
+  paintCardBackdrop(document.getElementById("playCardBackdrop"), e.target);
+});
+
+const updatePlayCard = () => {
+  menuTrack =
+    tracks[songSelection] ??
+    tracks.find((e) => e.fileName == localStorage.songName) ??
+    tracks[Math.floor(Math.random() * tracks.length)];
+  if (!menuTrack) return;
+  const album = `${cdn}/albums/${settings.display.albumRes}/${menuTrack.fileName}.webp`;
+  document.getElementById("playCardAlbum").src = album;
+  document.getElementById("playCardTitle").textContent =
+    settings.general.detailLang == "original" ? menuTrack.originalName : menuTrack.name;
+  document.getElementById("playCardArtist").textContent = menuTrack.producer;
+};
+
 const gameLoaded = () => {
   if (iniMode == 1) {
     menuSelected(0);
-  } else if (display == 0 && songSelection == -1) {
-    themeSong.play();
+  } else {
+    updatePlayCard();
+    if (display == 0 && songSelection == -1) themeSong.play();
   }
   loadProfileSong();
   document.getElementById("menuContainer").style.display = "flex";
@@ -1003,6 +1036,7 @@ const gameLoaded = () => {
   setTimeout(() => {
     document.getElementById("loadingContainer").style.display = "none";
     document.getElementById("menuContainer").classList.add("loaded");
+    menuScene.start();
     document.getElementById("urlateText").style.fontSize = "1.5vh";
     document.getElementById("urlateText").style.marginBottom = "0";
     document.getElementById("songName").style.fontSize = "3vh";
@@ -1129,37 +1163,50 @@ const infoScreen = () => {
 };
 
 const optionScreen = () => {
+  screenBehind = display;
   display = 2;
-  document.getElementById("optionContainer").style.display = "block";
-  document.getElementById("optionContainer").classList.add("fadeInAnim");
+  fadeInContainer("optionContainer");
 };
 
 const profileScreen = (nickname) => {
+  screenBehind = display;
   if (nickname) display = 16;
   else display = 15;
+  clearTimeout(songPlayTimeout);
   playProfileSong();
-  document.getElementById("profileContainer").style.display = "block";
-  document.getElementById("profileContainer").classList.add("fadeInAnim");
+  fadeInContainer("profileContainer");
   loadingOverlayShow();
   profileUpdate(nickname ? nickname : username, nickname == undefined);
+};
+
+const fadeInContainer = (id, displayType = "block") => {
+  const el = document.getElementById(id);
+  clearTimeout(fadeOutTimers.get(id));
+  el.classList.remove("fadeOutAnim");
+  el.classList.add("fadeInAnim");
+  el.style.display = displayType;
 };
 
 const fadeOutContainer = (id) => {
   const el = document.getElementById(id);
   el.classList.remove("fadeInAnim");
   el.classList.add("fadeOutAnim");
-  setTimeout(() => {
-    el.classList.remove("fadeOutAnim");
-    el.style.display = "none";
-  }, 500);
+  fadeOutTimers.set(
+    id,
+    setTimeout(() => {
+      el.classList.remove("fadeOutAnim");
+      el.style.display = "none";
+    }, 500),
+  );
 };
 
 const displayClose = () => {
   if (!loading && display > 0) {
-    uiSound.play("back");
     if (display == 1) {
       //PLAY
       clearTimeout(songPlayTimeout);
+      updatePlayCard();
+      morphPlayCard(document.getElementById("selectContainer"), false);
       fadeOutContainer("selectContainer");
       document.documentElement.classList.remove("prepared");
     } else if (display == 2) {
@@ -1252,7 +1299,9 @@ const displayClose = () => {
       profileNameContainer.classList.remove("showBackground");
       fadeOutContainer("profileContainer");
     }
-    display = display == 16 ? 3 : 0;
+    display = [2, 15, 16].includes(display) ? screenBehind : 0;
+    if (display == 0) menuScene.start();
+    else if (display == 1) startVisualizer();
   }
 };
 
@@ -1284,15 +1333,11 @@ const menuSelected = (n) => {
     display = 1;
     startVisualizer();
     if (songSelection == -1) {
-      const savedIndex = localStorage.songName ? tracks.findIndex((e) => e.fileName == localStorage.songName) : -1;
-      if (savedIndex != -1) {
-        songSelected(savedIndex);
-      } else if (tracks.length > 0) {
-        songSelected(Math.floor(Math.random() * tracks.length));
-      }
+      if (!menuTrack) updatePlayCard();
+      if (menuTrack) songSelected(tracks.indexOf(menuTrack));
     }
-    document.getElementById("selectContainer").style.display = "flex";
-    document.getElementById("selectContainer").classList.add("fadeInAnim");
+    fadeInContainer("selectContainer", "flex");
+    morphPlayCard(document.getElementById("selectContainer"), true);
     document.getElementsByClassName("tracksSelection")[1].classList.remove("selected");
     document.getElementsByClassName("tracksSelection")[0].classList.add("selected");
   } else if (n == 1) {
@@ -2080,6 +2125,7 @@ const volumeControl = createVolumeControl({
 
 const rankToggle = () => {
   if (isRankOpened) {
+    uiSound.play("back");
     displayClose();
   } else {
     showRank();
@@ -2227,14 +2273,8 @@ const picLoaded = async (e, type) => {
           }
         } else {
           document.getElementById("profileImage").src = data.url;
-          document.getElementById("profilePic").src = data.url;
-          if (data.explicit) {
-            document.getElementById("profileImage").classList.add("blur");
-            document.getElementById("profilePic").classList.add("blur");
-          } else {
-            document.getElementById("profileImage").classList.remove("blur");
-            document.getElementById("profilePic").classList.remove("blur");
-          }
+          document.getElementById("profileImage").classList.toggle("blur", Boolean(data.explicit));
+          updateProfilePic(data.url, Boolean(data.explicit));
         }
       }
     })
@@ -2266,6 +2306,12 @@ const scrollEvent = (e) => {
   }
 };
 
+const pressShortcut = (action) => {
+  const button = document.querySelector(`#selectShortcuts [data-action=${action}]`);
+  pressElement(button);
+  button.click();
+};
+
 document.addEventListener("keydown", (e) => {
   let key = e.key.toLowerCase();
   if (key == "escape") {
@@ -2294,6 +2340,12 @@ document.addEventListener("keydown", (e) => {
     } else if (key == "f2") {
       e.preventDefault();
       rankToggle();
+    } else if (key == "f3") {
+      e.preventDefault();
+      if (display == 1) pressShortcut("profileScreen");
+    } else if (key == "f4" && !e.altKey) {
+      e.preventDefault();
+      if (display == 1) pressShortcut("optionScreen");
     } else if (key == "/" || key == "?") {
       e.preventDefault();
       medalDescription();
@@ -2431,11 +2483,9 @@ const SELECT_ACTIONS = [
   "changeProfile",
   "bannerToggle",
   "goTutorial",
-  "infoScreen",
   "logout",
   "menuSelected",
   "offsetSetting",
-  "optionScreen",
   "optionSelect",
   "profileScreen",
   "showProfile",
@@ -2445,7 +2495,6 @@ const SELECT_ACTIONS = [
 const SELF_SOUNDING_ACTIONS = [
   "autoPlayToggled",
   "difficultySelected",
-  "displayClose",
   "hitSoundPreview",
   "medalDescription",
   "rankToggle",
@@ -2453,21 +2502,22 @@ const SELF_SOUNDING_ACTIONS = [
   "textDisabled",
 ];
 const HOVER_ACTIONS = new Set([...SELECT_ACTIONS, ...SELF_SOUNDING_ACTIONS, "sortSelected"]);
-const SELECTED = ".optionSelected, .sortText.selected, .difficultySelected, .editable:not(.clickable)";
+const SILENT =
+  "#header [data-action], .iconKey, .optionSelected, .sortText.selected, .difficultySelected, .editable:not(.clickable)";
 
 // The offset and sync screens play a metronome to tap along to.
 const isCalibrating = () => display == 7 || display == 13;
 
 const playClickSound = (target) => {
   const { action } = target.dataset;
-  if (isCalibrating() || target.matches(SELECTED)) return;
+  if (isCalibrating() || target.matches(SILENT)) return;
   if (SELECT_ACTIONS.includes(action)) uiSound.play("select");
   else if (action == "sortSelected") uiSound.play("move");
 };
 
 uiSound.watchHover((target) => {
   const element = target.closest("[data-action]");
-  if (!element || isCalibrating() || element.matches(SELECTED)) return null;
+  if (!element || isCalibrating() || element.matches(SILENT)) return null;
   return HOVER_ACTIONS.has(element.dataset.action) ? element : null;
 });
 
