@@ -747,18 +747,13 @@ body {
   font-size: 1.5vh;
 }
 
-kbd {
-  font-family: var(--font-metropolis);
-  font-feature-settings: "ss05";
-  font-style: italic;
-  border: 1.5px solid #555;
-  padding: 2px 10px 2px 6px;
-  border-radius: 5px;
+.helpKey .key {
+  font-size: 1.5vh;
+  color: #555;
 }
 
-.noItalic {
-  font-style: normal;
-  padding: 4px 8px 4px 8px;
+.backText .key {
+  margin-left: 0.6vw;
 }
 
 .helpMotion {

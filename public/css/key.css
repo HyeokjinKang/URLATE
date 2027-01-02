@@ -1,0 +1,38 @@
+/* ---- Key hint ----------------------------------------------------------- */
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 2.7em;
+  height: 1.8em;
+  padding: 0 0.55em;
+  font-family: var(--font-montserrat);
+  font-feature-settings: normal;
+  font-size: 1.1vh;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+  color: #9b9b9b;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+}
+
+.keyLight {
+  color: rgba(255, 255, 255, 0.8);
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+/* ---- Icon with its key underneath --------------------------------------- */
+
+.iconKey {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8vh;
+  min-width: 4vh;
+}

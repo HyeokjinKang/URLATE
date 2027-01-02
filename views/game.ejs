@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/css/metropolis.css" />
     <link rel="stylesheet" href="/css/iziToast.min.css" />
     <link rel="stylesheet" href="/css/toast.css" />
+    <link rel="stylesheet" href="/css/key.css" />
     <link rel="stylesheet" href="/css/game.css" />
     <link rel="stylesheet" href="/css/cursors.css" />
     <link rel="shortcut icon" href="/images/favicon.ico" />
@@ -170,20 +171,11 @@
       <canvas id="renderer"></canvas>
       <div id="selectInnerContainer">
         <div id="selectShortcuts" data-morph-fade>
-          <div class="selectShortcut clickable" title="<%= __('profile') %>" data-action="profileScreen">
-            <img src="" class="profilePic" />
-            <span class="key">F3</span>
-          </div>
+          <%- include('partials/iconKey', { icon: '', iconClass: 'profilePic', key: 'F3', action: 'profileScreen', title: __('profile'), light: true }) %>
           <div class="line"></div>
-          <div class="selectShortcut clickable" title="<%= __('settings') %>" data-action="optionScreen">
-            <img src="/images/icons/settings.svg" class="icon settingsIcon" />
-            <span class="key">F4</span>
-          </div>
+          <%- include('partials/iconKey', { icon: '/images/icons/settings.svg', iconClass: 'icon settingsIcon', key: 'F4', action: 'optionScreen', title: __('settings'), light: true }) %>
           <div class="line"></div>
-          <div class="selectShortcut clickable" data-action="displayClose">
-            <img src="/images/icons/xmark-circle-ffffff.svg" class="icon" loading="lazy" />
-            <span class="key">ESC</span>
-          </div>
+          <%- include('partials/iconKey', { icon: '/images/icons/xmark-circle-ffffff.svg', key: 'ESC', action: 'displayClose', light: true }) %>
         </div>
         <div id="selectContainerTopLeft" data-morph-fade>
           <img src="/images/ui/tracks.webp" id="tracks" loading="lazy" />
@@ -265,7 +257,7 @@
             <div class="selectInfo">
               <div class="selectInfoTitleContainer">
                 <span class="selectInfoTitle">DIFFICULTY</span>
-                <span class="key">TAB</span>
+                <kbd class="key keyLight">TAB</kbd>
               </div>
               <div class="selectInfoContentsContainer">
                 <div class="difficulty difficultySelected" data-action="difficultySelected" data-arg="0">
@@ -282,7 +274,7 @@
             <div class="selectInfo clickable" data-action="rankToggle">
               <div class="selectInfoTitleContainer">
                 <span class="selectInfoTitle">RANK</span>
-                <span class="key">F2</span>
+                <kbd class="key keyLight">F2</kbd>
               </div>
               <div class="selectInfoContentsContainer">
                 <span id="selectRank">-</span>
@@ -291,7 +283,7 @@
             <div class="selectInfo clickable" data-action="medalDescription">
               <div class="selectInfoTitleContainer">
                 <span class="selectInfoTitle">MEDAL</span>
-                <span class="key">?</span>
+                <kbd class="key keyLight">?</kbd>
               </div>
               <div class="selectInfoContentsContainer">
                 <img src="/images/icons/ap.svg" class="medals" id="goldMedal" loading="lazy" />
@@ -321,12 +313,7 @@
                 <span id="selectRankTitle"><strong>R</strong>ANKING</span>
               </div>
               <div id="selectRankTitleRightContainer">
-                <img
-                  src="/images/icons/xmark-circle-ffffff.svg"
-                  class="icon clickable rankCloseBtn"
-                  data-action="displayClose"
-                  loading="lazy"
-                />
+                <%- include('partials/iconKey', { icon: '/images/icons/xmark-circle-ffffff.svg', key: 'ESC', action: 'displayClose', light: true }) %>
               </div>
             </div>
             <div class="selectRank">
@@ -340,13 +327,7 @@
       </div>
     </div>
     <div id="advancedContainer" class="containers">
-      <img
-        src="/images/icons/xmark-circle-000000.svg"
-        class="icon clickable closeBtn"
-        data-action="displayClose"
-        loading="lazy"
-      />
-      <span class="escKey">ESC</span>
+      <%- include('partials/closeButton') %>
       <h1 id="rankTitle" class="overlayTitle"><%= __('rank_title') %></h1>
       <table id="rankTable">
         <thead>
@@ -363,13 +344,7 @@
     </div>
     <div id="infoContainer" class="containers metropolis">
       <div id="infoProfileContainer" class="containers">
-        <img
-          src="/images/icons/xmark-circle-000000.svg"
-          class="icon clickable closeBtn"
-          data-action="displayClose"
-          loading="lazy"
-        />
-        <span class="escKey">ESC</span>
+        <%- include('partials/closeButton') %>
         <div id="infoProfileLeft">
           <img src="" id="infoProfileImg" loading="lazy" />
         </div>
@@ -381,13 +356,7 @@
           <div id="infoProfileBottom"></div>
         </div>
       </div>
-      <img
-        src="/images/icons/xmark-circle-000000.svg"
-        class="icon clickable closeBtn"
-        data-action="displayClose"
-        loading="lazy"
-      />
-      <span class="escKey">ESC</span>
+      <%- include('partials/closeButton') %>
       <img src="/images/brand/logo-lite-mark.webp" id="infoLogo" loading="lazy" />
       <br />
       <span id="license">
@@ -456,13 +425,7 @@
     </div>
     <div id="optionContainer" class="containers">
       <div id="offsetContainer" class="containers">
-        <img
-          src="/images/icons/xmark-circle-000000.svg"
-          class="icon clickable closeBtn"
-          data-action="displayClose"
-          loading="lazy"
-        />
-        <span class="escKey">ESC</span>
+        <%- include('partials/closeButton') %>
         <h1 id="offsetTitle" class="overlayTitle"><%= __('offset_setting') %></h1>
         <div class="syncLayout">
           <div class="optionCard syncPreview">
@@ -526,13 +489,7 @@
         </div>
       </div>
       <div id="visualSyncContainer" class="containers">
-        <img
-          src="/images/icons/xmark-circle-000000.svg"
-          class="icon clickable closeBtn"
-          data-action="displayClose"
-          loading="lazy"
-        />
-        <span class="escKey">ESC</span>
+        <%- include('partials/closeButton') %>
         <h1 id="visualSyncTitle" class="overlayTitle"><%= __('visual_sync_setting') %></h1>
         <div class="syncLayout">
           <div class="optionCard syncPreview">
@@ -551,18 +508,8 @@
             <div class="optionRow">
               <p class="optionSemiTitle"><%= __('sync') %></p>
               <div class="optionControl syncStepper">
-                <img
-                  src="/images/icons/minus.svg"
-                  class="syncStepperButton clickable"
-                  data-action="visualSyncDown"
-                  loading="lazy"
-                />
-                <img
-                  src="/images/icons/plus.svg"
-                  class="syncStepperButton clickable"
-                  data-action="visualSyncUp"
-                  loading="lazy"
-                />
+                <%- include('partials/iconKey', { icon: '/images/icons/minus.svg', iconClass: 'syncStepperButton', key: '↓', action: 'visualSyncDown' }) %>
+                <%- include('partials/iconKey', { icon: '/images/icons/plus.svg', iconClass: 'syncStepperButton', key: '↑', action: 'visualSyncUp' }) %>
               </div>
             </div>
             <div class="optionRow">
@@ -592,13 +539,7 @@
           </div>
         </div>
       </div>
-      <img
-        src="/images/icons/xmark-circle-000000.svg"
-        class="icon clickable closeBtn"
-        data-action="displayClose"
-        loading="lazy"
-      />
-      <span class="escKey">ESC</span>
+      <%- include('partials/closeButton') %>
       <h1 id="optionHeading" class="overlayTitle"><%= __('settings') %></h1>
       <div id="optionElementsContainer">
         <div id="optionSelectorContainer">
@@ -728,7 +669,7 @@
           <div class="optionCard">
             <div class="optionCardHead">
               <p class="optionTitle"><%= __('volume') %></p>
-              <p class="optionNote"><%= __('sound_volume_tip') %></p>
+              <p class="optionNote"><%- __('sound_volume_tip').replace('Shift', '<kbd class="key">SHIFT</kbd>') %></p>
             </div>
             <div class="optionRow">
               <p class="optionSemiTitle"><%= __('volume_all') %></p>
@@ -1077,13 +1018,7 @@
       </div>
     </div>
     <div id="aboutContainer" class="containers metropolis">
-      <img
-        src="/images/icons/xmark-circle-000000.svg"
-        class="icon clickable closeBtn"
-        data-action="displayClose"
-        loading="lazy"
-      />
-      <span class="escKey">ESC</span>
+      <%- include('partials/closeButton') %>
       <div id="infoInnerContainer">
         <img src="/images/brand/logo-transparent.webp" id="infoImg" loading="lazy" />
         <p class="infoTitle"><%= __('info_game_title') %></p>
@@ -1122,13 +1057,7 @@
     </div>
     <div id="profileContainer" class="containers metropolis" data-action="showProfileBackground">
       <span id="profileDescription" data-action="noop"><%= __('profile_description') %></span>
-      <img
-        src="/images/icons/xmark-circle-ffffff.svg"
-        class="icon clickable closeBtn"
-        data-action="displayClose"
-        loading="lazy"
-      />
-      <span class="escKey escKeyLight">ESC</span>
+      <%- include('partials/closeButton', { light: true }) %>
       <div id="profileImageContainer"></div>
       <div id="profileNameContainer">
         <img

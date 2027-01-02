@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/css/montserrat.css" />
     <link rel="stylesheet" href="/css/pretendard.css" />
     <link rel="stylesheet" href="/css/cursors.css" />
+    <link rel="stylesheet" href="/css/key.css" />
     <link rel="stylesheet" href="/css/replay.css" />
     <link rel="shortcut icon" href="/images/favicon.ico" />
   </head>
@@ -102,7 +103,24 @@
           ><input type="checkbox" id="trailToggle" checked />
           <%= __('replay_trail') %></label
         >
-        <span id="shortcutText"><%= __('replay_shortcuts') %></span>
+        <div id="shortcuts">
+          <span
+            ><kbd class="key keyLight">SPACE</kbd>
+            <%= __('replay_key_play') %></span
+          >
+          <span
+            ><kbd class="key keyLight">←</kbd> <kbd class="key keyLight">→</kbd>
+            <%= __('replay_key_frame') %></span
+          >
+          <span
+            ><kbd class="key keyLight">SHIFT</kbd> + <kbd class="key keyLight">←</kbd> <kbd class="key keyLight">→</kbd>
+            <%= __('replay_key_seconds') %></span
+          >
+          <span
+            ><kbd class="key keyLight">[</kbd> <kbd class="key keyLight">]</kbd>
+            <%= __('replay_key_mistake') %></span
+          >
+        </div>
       </div>
     </footer>
     <script nonce="<%= cspNonce %>">

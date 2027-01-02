@@ -1,0 +1,8 @@
+<div
+  class="iconKey clickable <%= locals.className ?? '' %>"
+  title="<%= locals.title ?? '' %>"
+  data-action="<%= action %>"
+>
+  <img src="<%= icon %>" class="<%= locals.iconClass ?? 'icon' %>" />
+  <kbd class="key <%= locals.light ? 'keyLight' : '' %>"><%= key %></kbd>
+</div>

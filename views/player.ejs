@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="/css/toast.css" />
     <link rel="stylesheet" href="/css/globalSocket.css" />
     <% } %>
+    <link rel="stylesheet" href="/css/key.css" />
     <link rel="stylesheet" href="/css/play.css" />
     <link rel="stylesheet" href="/css/volume.css" />
     <link rel="stylesheet" href="/css/cursors.css" />
@@ -98,6 +99,7 @@
       <div id="menuBox">
         <div id="resume" class="menuBtn">
           <span>Resume<span class="resumeCount"></span></span>
+          <kbd class="key keyLight">ESC</kbd>
         </div>
         <div id="retry" class="menuBtn"><span>Retry</span></div>
         <% if (mode == "test") { %>
@@ -106,7 +108,7 @@
         <div id="backToHome" class="menuBtn"><span>Back to home</span></div>
       </div>
       <div id="menuNotes">
-        <span id="menuVolume"><%= __('menu_volume') %></span>
+        <span id="menuVolume"><%- __('menu_volume').replace('Shift', '<kbd class="key keyLight">SHIFT</kbd>') %></span>
         <span id="menuPauseLimit"><%= __('menu_pause_limit') %></span>
       </div>
     </div>
