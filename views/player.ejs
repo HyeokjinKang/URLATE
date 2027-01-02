@@ -62,7 +62,12 @@
           <span class="scoreValue" id="accuracyText">0.0%</span>
         </div>
         <div id="scoreInfoRank">
-          <img id="rankImg" src="" />
+          <div id="rankSlash"></div>
+          <% for (const rank of ["SS", "S", "A", "B", "C", "F"]) { %>
+          <div class="rankMark" data-rank="<%= rank %>">
+            <%- include(`../public/images/ranks/${rank.toLowerCase()}.svg`) %>
+          </div>
+          <% } %>
         </div>
         <div id="scoreInfoJudge">
           <div id="scoreJudgeLeft">

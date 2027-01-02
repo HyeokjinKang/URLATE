@@ -1,6 +1,7 @@
 /* global Pace, Howler, Howl, url, cdn, api, lang, confirmExit, clientVersion, recordi18n, toastTitles */
 import { saveSettings, renderVolume, createVolumeControl } from "../modules/settings.js";
 import { createUiSound } from "../modules/uiSound.js";
+import { revealResult } from "../modules/resultReveal.js";
 import { escapeHtml } from "../modules/utils.js";
 import {
   shellPage,
@@ -75,7 +76,6 @@ const modulesReady = (async () => {
 
 const menuContainer = document.getElementById("menuContainer");
 const canvasContainer = document.getElementById("canvasContainer");
-const rankImg = document.getElementById("rankImg");
 const floatingArrowContainer = document.getElementById("floatingArrowContainer");
 const floatingResultContainer = document.getElementById("floatingResultContainer");
 const scoreContainer = document.getElementById("scoreContainer");
@@ -127,6 +127,7 @@ let mouseClickedMs = -1;
 let frameCounterMs = 0;
 let isMenuOpened = false;
 let isResultShowing = false;
+let reveal;
 let resultMs = 0;
 const FPS_INTERVAL_MS = 500;
 let frameCount = 0;
@@ -907,28 +908,31 @@ const unlockPointer = () => {
   if (isPointerLocked()) document.exitPointerLock();
 };
 
+const RESULT_TRACK_CLOCK = { lead: 25, step: 125 };
+
+const resultClock = () => {
+  if (!song.playing()) return RESULT_TRACK_CLOCK;
+  const beats = calcBeats();
+  const beatMs = 60000 / (timing.bpmAt(beats) * rate);
+  if (!(beatMs > 0 && beatMs < Infinity)) return RESULT_TRACK_CLOCK;
+  const octave = Math.round(Math.log2(RESULT_TRACK_CLOCK.step / (beatMs / 4)));
+  return { lead: (Math.ceil(beats - 0.1) - beats) * beatMs, step: (beatMs / 4) * 2 ** octave };
+};
+
 const calculateResult = () => {
   if (isResultShowing) return;
   isResultShowing = true;
   menuAllowed = false;
   unlockPointer();
-  if (!song.playing()) resultEffect.play();
-  document.getElementById("perfectResult").textContent = perfect;
-  document.getElementById("greatResult").textContent = great;
-  document.getElementById("goodResult").textContent = good;
-  document.getElementById("badResult").textContent = bad;
-  document.getElementById("missResult").textContent = miss;
-  document.getElementById("bulletResult").textContent = bullet;
-  document.getElementById("scoreText").textContent = numberWithCommas(`${score}`);
-  document.getElementById("comboText").textContent = `${maxCombo}x`;
+  const isSongOver = !song.playing();
+  const clock = resultClock();
+  if (isSongOver) resultEffect.play();
   let accuracy = (
     ((perfect + (great / 10) * 8 + (good / 10) * 4 + bad / 10) / (perfect + great + good + bad + miss + bullet)) *
     100
   ).toFixed(1);
-  document.getElementById("accuracyText").textContent = `${accuracy}%`;
   let rank;
   if (accuracy >= 98 && bad == 0 && miss == 0 && bullet == 0) {
-    rankImg.style.animationName = "rainbow";
     rank = "SS";
   } else if (accuracy >= 95) {
     rank = "S";
@@ -941,38 +945,35 @@ const calculateResult = () => {
   } else {
     rank = "F";
   }
-  rankImg.src = `/images/ranks/${rank.toLowerCase()}.webp`;
-  document
-    .getElementById("scoreInfoRank")
-    .style.setProperty("--background", `url('/images/ranks/${rank.toLowerCase()}-back.webp')`);
-  setTimeout(
-    () => {
-      canvasContainer.style.opacity = "0";
+  document.getElementById("scoreInfoRank").dataset.rank = rank;
+  const count = (value) => ({ value, format: (n) => `${Math.floor(n)}` });
+  canvasContainer.style.opacity = "0";
+  floatingArrowContainer.style.display = "flex";
+  floatingArrowContainer.classList.add("arrowFade");
+  floatingResultContainer.style.display = "flex";
+  floatingResultContainer.classList.add("resultFade");
+  reveal = revealResult({
+    ...clock,
+    container: scoreContainer,
+    counters: {
+      scoreText: { value: score, format: numberWithCommas },
+      comboText: { value: maxCombo, format: (n) => `${Math.floor(n)}x` },
+      accuracyText: { value: Number(accuracy), format: (n) => `${n.toFixed(1)}%` },
+      perfectResult: count(perfect),
+      greatResult: count(great),
+      goodResult: count(good),
+      badResult: count(bad),
+      missResult: count(miss),
+      bulletResult: count(bullet),
     },
-    song.playing() ? 0 : 500,
-  );
-  setTimeout(
-    () => {
-      floatingArrowContainer.style.display = "flex";
-      floatingArrowContainer.classList.toggle("arrowFade");
-    },
-    song.playing() ? 0 : 1000,
-  );
-  setTimeout(
-    () => {
-      floatingResultContainer.style.display = "flex";
-      floatingResultContainer.classList.toggle("resultFade");
-    },
-    song.playing() ? 300 : 1300,
-  );
-  setTimeout(
-    () => {
-      scoreContainer.style.opacity = "1";
+    onShow: () => {
       scoreContainer.style.pointerEvents = "all";
+    },
+    onRank: () => {
+      if (!isSongOver) uiSound.play("rank");
       if (mode != "tutorial") prepareExit(RESULT_SETTLE_MS);
     },
-    song.playing() ? 1000 : 2000,
-  );
+  });
   missCtx.beginPath();
   missCtx.fillStyle = "#FFF";
   missCtx.strokeStyle = "#FFF";
@@ -1777,7 +1778,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key == "Shift") {
     shiftDown = true;
   }
-  if (!isResultShowing) {
+  if (isResultShowing) {
+    reveal?.finish();
+  } else {
     if (e.key == "Escape") {
       e.preventDefault();
       if (Date.now() - pointerUnlockedMs < 200) return;
@@ -1854,6 +1857,7 @@ const withSound = (cue, action) => () => {
 
 uiSound.watchHover((target) => target.closest(".menuBtn:not(.disabled), #retryButton, #nextButton"));
 document.getElementById("loadingContainer").addEventListener("click", requestStart);
+scoreContainer.addEventListener("pointerdown", () => reveal?.finish());
 document.getElementById("retryButton").addEventListener("click", retry);
 document
   .getElementById("nextButton")

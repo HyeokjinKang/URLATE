@@ -366,7 +366,6 @@ body.pointerLocked #volumeOverlay {
   left: 0;
   width: 100vw;
   height: 100vh;
-  transition-duration: 1s;
 }
 
 #scoreBackground {
@@ -480,27 +479,36 @@ body.pointerLocked #volumeOverlay {
 }
 
 #scoreInfoRank {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40vh;
   height: 45vh;
 }
 
-#scoreInfoRank::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  height: 45vh;
-  width: calc(0.77 * 45vh);
-  background-image: var(--background);
-  background-position: center;
-  background-size: cover;
-  mix-blend-mode: overlay;
+.rankMark {
+  display: none;
 }
 
-#rankImg {
-  animation-duration: 2s;
-  animation-iteration-count: infinite;
-  animation-timing-function: linear;
-  z-index: 50;
-  height: 40vh;
+[data-rank="SS"] > [data-rank="SS"],
+[data-rank="S"] > [data-rank="S"],
+[data-rank="A"] > [data-rank="A"],
+[data-rank="B"] > [data-rank="B"],
+[data-rank="C"] > [data-rank="C"],
+[data-rank="F"] > [data-rank="F"] {
+  display: block;
+}
+
+.rankMark svg {
+  display: block;
+  height: 32vh;
+  overflow: visible;
+}
+
+.rankMark[data-rank="SS"] svg {
+  height: 27vh;
 }
 
 #scoreInfoScore {
@@ -687,7 +695,7 @@ body.pointerLocked #volumeOverlay {
 }
 
 .resultFade {
-  animation: resultFade 1s ease-out forwards;
+  animation: resultFade calc(var(--step) * 4) var(--lead) ease-out forwards;
 }
 
 @keyframes resultFade {
@@ -702,7 +710,7 @@ body.pointerLocked #volumeOverlay {
 }
 
 .arrowFade {
-  animation: arrowFade 1s ease-out forwards;
+  animation: arrowFade calc(var(--step) * 4) var(--lead) ease-out forwards;
 }
 
 @keyframes arrowFade {
@@ -824,6 +832,200 @@ body.pointerLocked #volumeOverlay {
 #floatingResultContainer,
 #floatingResumeContainer {
   will-change: transform;
+}
+
+/* ---- Result reveal ------------------------------------------------------ */
+
+#scoreInfoRank {
+  --slash: #c0c0c0;
+}
+
+#scoreInfoRank[data-rank="SS"] {
+  --slash: linear-gradient(to right, #eb65f7, #77b5f4, #30ffcd);
+}
+
+#scoreInfoRank[data-rank="S"] {
+  --slash: #faeb1f;
+}
+
+#scoreInfoRank[data-rank="A"] {
+  --slash: #42e24f;
+}
+
+#scoreInfoRank[data-rank="B"] {
+  --slash: #22c7f0;
+}
+
+#scoreInfoRank[data-rank="C"] {
+  --slash: #f14b66;
+}
+
+#rankSlash {
+  position: absolute;
+  z-index: -1;
+  width: 240vw;
+  height: 0.5vh;
+  background: var(--slash);
+  rotate: -32deg;
+  opacity: 0;
+}
+
+#scoreInfoRank[data-rank="F"] #rankSlash {
+  display: none;
+}
+
+.reveal {
+  animation: revealFade calc(var(--step) * 4) calc(var(--lead) + var(--step) * 3) both;
+}
+
+.reveal .scoreSemiTitle,
+.reveal .scoreValue,
+.reveal .judge,
+.reveal .judgeResult {
+  animation: revealRow calc(var(--step) * 1.5) calc(var(--lead) + var(--step) * var(--at)) ease-out both;
+}
+
+#scoreInfoScore {
+  --shift: -1.5vw;
+}
+
+#scoreInfoJudge {
+  --shift: 1.5vw;
+}
+
+#scoreInfoScore > :nth-child(-n + 2) {
+  --at: 7;
+}
+
+#scoreInfoScore > :nth-child(n + 4) {
+  --at: 8;
+}
+
+#scoreInfoScore > :nth-child(n + 7) {
+  --at: 10;
+}
+
+#scoreInfoJudge span:nth-child(1) {
+  --at: 10;
+}
+
+#scoreInfoJudge span:nth-child(2) {
+  --at: 11;
+}
+
+#scoreInfoJudge span:nth-child(3) {
+  --at: 12;
+}
+
+#scoreInfoJudge span:nth-child(4) {
+  --at: 13;
+}
+
+#scoreInfoJudge span:nth-child(5) {
+  --at: 14;
+}
+
+#scoreInfoJudge span:nth-child(6) {
+  --at: 15;
+}
+
+.reveal .rankMark {
+  animation: rankHit calc(var(--step) * 4) calc(var(--lead) + var(--step) * 16) cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.reveal .rankUpper,
+.reveal .rankLower {
+  animation: rankSlide calc(var(--step) * 1.5) calc(var(--lead) + var(--step) * 14.5) cubic-bezier(0.7, 0, 1, 1) both;
+}
+
+.reveal #rankSlash {
+  animation:
+    slashDraw calc(var(--step) * 1.5) calc(var(--lead) + var(--step) * 14.5) ease-in both,
+    slashFade calc(var(--step) * 5) calc(var(--lead) + var(--step) * 16) ease-out forwards;
+}
+
+.rankUpper {
+  --from: 636px, -397px;
+}
+
+.rankLower {
+  --from: -636px, 397px;
+}
+
+.reveal .rankMark[data-rank="SS"] svg {
+  animation: rainbow 6s calc(var(--lead) + var(--step) * 16) linear infinite;
+}
+
+@keyframes revealFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes revealRow {
+  from {
+    opacity: 0;
+    transform: translateX(var(--shift));
+  }
+}
+
+@keyframes rankSlide {
+  from {
+    opacity: 0;
+    transform: translate(var(--from));
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+@keyframes rankHit {
+  from {
+    scale: 1.14;
+  }
+}
+
+@keyframes slashDraw {
+  from {
+    opacity: 1;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+
+@keyframes slashFade {
+  from {
+    opacity: 1;
+    scale: 1 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal .rankMark,
+  .reveal .rankMark[data-rank="SS"] svg,
+  .reveal #rankSlash {
+    animation: none;
+  }
+
+  #scoreInfoScore,
+  #scoreInfoJudge {
+    --shift: 0;
+  }
+
+  .rankUpper,
+  .rankLower {
+    --from: 0, 0;
+  }
 }
 
 /* ---- Press feedback ----------------------------------------------------- */

@@ -1792,46 +1792,48 @@ input[type="number"] {
   width: 2vw;
 }
 
-.rankSS:before {
-  font-size: 5vh;
-  font-weight: 800;
-  color: #faeb1f;
-  content: "SS";
+.ranks {
+  display: block;
+  flex-shrink: 0;
+  width: 6vh;
+  height: 3.6vh;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
 }
 
-.rankS:before {
-  font-size: 5vh;
-  font-weight: 800;
-  color: #faeb1f;
-  content: "S";
+.songSelected .ranks {
+  filter: drop-shadow(0 0 0.5vh rgba(0, 0, 0, 0.4));
 }
 
-.rankA:before {
-  font-size: 5vh;
-  font-weight: 800;
-  color: #42e24f;
-  content: "A";
+.rankSS {
+  background-image: url(/images/ranks/ss.svg);
 }
 
-.rankB:before {
-  font-size: 5vh;
-  font-weight: 800;
-  color: #22c7f0;
-  content: "B";
+.rankS {
+  background-image: url(/images/ranks/s.svg);
 }
 
-.rankC:before {
-  font-size: 5vh;
-  font-weight: 800;
-  color: #f14b66;
-  content: "C";
+.rankA {
+  background-image: url(/images/ranks/a.svg);
 }
 
-.rankF:before {
-  font-size: 5vh;
-  font-weight: 800;
-  color: #c0c0c0;
-  content: "F";
+.rankB {
+  background-image: url(/images/ranks/b.svg);
+}
+
+.rankC {
+  background-image: url(/images/ranks/c.svg);
+}
+
+.rankF {
+  background-image: url(/images/ranks/f.svg);
+}
+
+.rankQ {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .rankQ:before {
