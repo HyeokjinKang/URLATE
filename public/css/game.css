@@ -2641,7 +2641,7 @@ input[type="number"] {
   z-index: 200;
   position: fixed;
   top: 6.7vh;
-  right: calc(5vw + 3vh + 0.8vw + 5.6vh + 1vw);
+  right: calc(6vw + 3.5vh);
   font-size: 1.6vh;
   line-height: 100%;
   color: #ffffffaa;
