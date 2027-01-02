@@ -28,7 +28,7 @@ const easeOutCubic = (x) => 1 - (1 - x) ** 3;
  * @param {Record<string, { value: number, format: (value: number) => string }>} options.counters By element id.
  * @param {() => void} options.onShow
  * @param {() => void} options.onRank
- * @returns {{ finish: () => void }}
+ * @returns {{ isFinished: () => boolean, finish: () => void }}
  */
 export const revealResult = ({ container, lead, step, counters, onShow, onRank }) => {
   const startedAt = performance.now() + lead;
@@ -63,6 +63,7 @@ export const revealResult = ({ container, lead, step, counters, onShow, onRank }
   tick();
 
   return {
+    isFinished: () => isRanked,
     finish: () => {
       if (!isShown) return;
       render(Infinity);

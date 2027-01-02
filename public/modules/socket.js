@@ -1,5 +1,6 @@
 /* global io, iziToast, game, cdn, lang, alias, socketi18n, toastTitles */
 import "./toast.js";
+import { ask } from "./dialog.js";
 import { escapeHtml } from "./utils.js";
 
 let isErrorOccurred = false;
@@ -15,6 +16,11 @@ const achievementsContainer = document.createElement("div");
 achievementsContainer.id = "achievementsContainer";
 document.body.appendChild(achievementsContainer);
 
+const endSession = async (message) => {
+  await ask({ title: toastTitles.disconnected, message, buttons: ["OK"], isRequired: true });
+  window.location.href = "/logout";
+};
+
 socket.on("connect", () => {
   if (isErrorOccurred) {
     iziToast.success({
@@ -27,8 +33,7 @@ socket.on("connect", () => {
 
 socket.on("disconnect", (reason) => {
   if (reason === "io server disconnect") {
-    alert(socketi18n.error);
-    window.location.href = "/logout";
+    endSession(socketi18n.error);
   } else if (reason === "io client disconnect") return;
   console.error("[Socket.IO] Disconnected from server");
   iziToast.warning({
@@ -44,8 +49,7 @@ socket.on("connect_error", (err) => {
   // nothing to retry here -- reconnecting would just loop.
   if (err && (err.data?.code === "unauthorized" || err.message === "unauthorized")) {
     socket.disconnect();
-    alert(socketi18n.unauthorized);
-    window.location.href = "/logout";
+    endSession(socketi18n.unauthorized);
     return;
   }
   console.error("[Socket.IO] Cannot connect to server");
@@ -61,14 +65,12 @@ socket.on("connect_error", (err) => {
 
 socket.on("connection:conflict", () => {
   socket.disconnect();
-  alert(socketi18n.conflict);
-  window.location.href = "/logout";
+  endSession(socketi18n.conflict);
 });
 
 socket.on("connection:unauthorized", () => {
   socket.disconnect();
-  alert(socketi18n.unauthorized);
-  window.location.href = "/logout";
+  endSession(socketi18n.unauthorized);
 });
 
 socket.on("achievement", (data) => {

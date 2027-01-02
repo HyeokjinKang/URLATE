@@ -3,6 +3,7 @@
  * Holds the song select, play, editor and test play screens in frames and switches between them without a page load.
  */
 /* global iziToast, resolveShell */
+import { isDialogOpen } from "../modules/dialog.js";
 
 const FRAME_PATH = "/frame";
 const ADDRESSES = { game: "/game?initialize=1", play: "/play", editor: "/editor", test: "/test" };
@@ -105,6 +106,7 @@ const remove = (screen) => {
 /* ---- Transitions -------------------------------------------------------- */
 
 const close = (screen) => {
+  screen.frame.inert = true;
   const { state = null, requests = [] } = hooksOf(screen).hide?.() ?? {};
   const settled = Promise.allSettled(requests);
   const faded = wait(FADE_MS).then(() => screen.frame.classList.add("closing"));
@@ -118,7 +120,7 @@ const reveal = (screen) => {
   document.title = screen.frame.contentDocument.title;
   history.replaceState(null, "", screen.address);
   screen.frame.classList.remove("preparing");
-  screen.frame.contentWindow.focus();
+  if (!isDialogOpen()) screen.frame.contentWindow.focus();
   hooksOf(screen).show?.(state, settled);
 };
 
@@ -162,10 +164,12 @@ const first = track(
 active = first;
 first.frame.addEventListener("load", () => {
   frameLoaded(first);
-  if (active == first) first.frame.contentWindow.focus();
+  if (active == first && !isDialogOpen()) first.frame.contentWindow.focus();
 });
 
-window.addEventListener("focus", () => active.frame.contentWindow.focus());
+window.addEventListener("focus", () => {
+  if (!isDialogOpen()) active.frame.contentWindow.focus();
+});
 
 history.pushState(null, "");
 window.addEventListener("popstate", () => {

@@ -1,4 +1,5 @@
 /* global api, projectUrl, lang, loginFailed, loginError */
+import { tell } from "../modules/dialog.js";
 import { startSignIn } from "../modules/signin.js";
 
 const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
@@ -147,12 +148,12 @@ function handleCredentialResponse(authResult) {
       if (data.result == "success") {
         window.location.href = `${projectUrl}/game`;
       } else {
-        alert(loginFailed);
+        tell({ title: loginFailed });
       }
     })
     .catch((error) => {
       console.error(error);
-      alert(loginError);
+      tell({ title: loginError });
     });
 }
 
