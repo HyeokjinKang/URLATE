@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="/css/cursors.css" />
     <link rel="shortcut icon" href="/images/favicon.ico" />
     <link rel="modulepreload" href="/modules/backdrop.js" />
+    <link rel="modulepreload" href="/modules/menuScene.js" />
     <link rel="modulepreload" href="/modules/screens.js" />
     <link rel="modulepreload" href="/modules/settings.js" />
     <link rel="modulepreload" href="/modules/toast.js" />
@@ -100,7 +101,7 @@
         <div class="line"></div>
         <img
           src="/images/icons/settings.svg"
-          class="icon clickable"
+          class="icon clickable settingsIcon"
           title="<%= __('settings') %>"
           data-action="optionScreen"
         />
@@ -120,9 +121,10 @@
       </div>
     </div>
     <div id="menuContainer">
+      <canvas id="menuBullets"></canvas>
       <div id="playCard" class="menuSelector clickable" data-action="menuSelected" data-arg="0">
         <div id="playCardInner" class="fadeIconContainer">
-          <img id="playCardBackdrop" alt="" />
+          <canvas id="playCardBackdrop"></canvas>
           <div id="playCardLeft">
             <div id="playCardSong" class="metropolis">
               <span id="playCardTitle"></span>
@@ -168,24 +170,23 @@
     <div id="selectContainer" class="containers metropolis">
       <canvas id="renderer"></canvas>
       <div id="selectInnerContainer">
-        <img
-          src="/images/icons/xmark-circle-ffffff.svg"
-          class="icon clickable closeBtn"
-          data-action="displayClose"
-          loading="lazy"
-        />
-        <span class="escKey escKeyLight">ESC</span>
-        <div id="selectShortcuts">
+        <div id="selectShortcuts" data-morph-fade>
           <div class="selectShortcut clickable" title="<%= __('profile') %>" data-action="profileScreen">
             <img src="" class="profilePic" />
             <span class="key">F3</span>
           </div>
+          <div class="line"></div>
           <div class="selectShortcut clickable" title="<%= __('settings') %>" data-action="optionScreen">
-            <img src="/images/icons/settings.svg" class="icon" />
+            <img src="/images/icons/settings.svg" class="icon settingsIcon" />
             <span class="key">F4</span>
           </div>
+          <div class="line"></div>
+          <div class="selectShortcut clickable" data-action="displayClose">
+            <img src="/images/icons/xmark-circle-ffffff.svg" class="icon" loading="lazy" />
+            <span class="key">ESC</span>
+          </div>
         </div>
-        <div id="selectContainerTopLeft">
+        <div id="selectContainerTopLeft" data-morph-fade>
           <img src="/images/ui/tracks.webp" id="tracks" loading="lazy" />
           <div id="tracksLine"></div>
           <span class="tracksSelection selected"> <strong>Official</strong> Pattern</span>
@@ -197,7 +198,7 @@
               <span id="selectTitle"></span>
               <span id="selectArtist"></span>
             </div>
-            <div id="selectContainerTitleRight">
+            <div id="selectContainerTitleRight" data-morph-fade>
               <span id="selectScore">SCORE</span>
               <span id="selectScoreValue"></span>
             </div>
@@ -206,12 +207,12 @@
             <div id="selectContainerAlbumLeft">
               <div id="selectAlbumContainer">
                 <img id="selectAlbum" />
-                <div id="starContainer">
+                <div id="starContainer" data-morph-fade>
                   <span id="selectStars">★★★★★☆☆☆☆☆</span>
                 </div>
               </div>
             </div>
-            <div id="selectContainerAlbumRight">
+            <div id="selectContainerAlbumRight" data-morph-fade>
               <span id="trackStats">TRACK STATISTICS</span>
               <div class="trackStatContainer">
                 <span><%= __('bullet_density') %></span>
@@ -261,7 +262,7 @@
               </div>
             </div>
           </div>
-          <div id="selectContainerInfo">
+          <div id="selectContainerInfo" data-morph-fade>
             <div class="selectInfo">
               <div class="selectInfoTitleContainer">
                 <span class="selectInfoTitle">DIFFICULTY</span>
@@ -301,7 +302,7 @@
             </div>
           </div>
         </div>
-        <div id="selectContainerRight">
+        <div id="selectContainerRight" data-morph-fade>
           <div id="selectContainerRightTitles">
             <span class="sortText selected" data-action="sortSelected" data-arg="0"><%= __('sort_as_name') %></span>
             <span class="sortText" data-action="sortSelected" data-arg="1"><%= __('sort_as_producer') %></span>

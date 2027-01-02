@@ -46,6 +46,7 @@ const fastRate = 174 / 110;
 
 import "../modules/toast.js";
 import { createBackdrop } from "../modules/backdrop.js";
+import { createMenuScene, morphPlayCard, paintCardBackdrop } from "../modules/menuScene.js";
 import { registerScreen, isPreparing, screenReady, prepareScreen, openScreen, leaveTo } from "../modules/screens.js";
 import { saveSettings, createVolumeControl } from "../modules/settings.js";
 import { escapeHtml, safeUrl, HIT_SOUNDS, hitSoundSrc, holdTickSoundSrc } from "../modules/utils.js";
@@ -987,6 +988,12 @@ const numberWithCommas = (x) => {
   return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 };
 
+const menuScene = createMenuScene(document.getElementById("menuContainer"), () => display == 0 && !isHidden);
+
+document.getElementById("playCardAlbum").addEventListener("load", (e) => {
+  paintCardBackdrop(document.getElementById("playCardBackdrop"), e.target);
+});
+
 const updatePlayCard = () => {
   menuTrack =
     tracks[songSelection] ??
@@ -995,7 +1002,6 @@ const updatePlayCard = () => {
   if (!menuTrack) return;
   const album = `${cdn}/albums/${settings.display.albumRes}/${menuTrack.fileName}.webp`;
   document.getElementById("playCardAlbum").src = album;
-  document.getElementById("playCardBackdrop").src = album;
   document.getElementById("playCardTitle").textContent =
     settings.general.detailLang == "original" ? menuTrack.originalName : menuTrack.name;
   document.getElementById("playCardArtist").textContent = menuTrack.producer;
@@ -1020,6 +1026,7 @@ const gameLoaded = () => {
   setTimeout(() => {
     document.getElementById("loadingContainer").style.display = "none";
     document.getElementById("menuContainer").classList.add("loaded");
+    menuScene.start();
     document.getElementById("urlateText").style.fontSize = "1.5vh";
     document.getElementById("urlateText").style.marginBottom = "0";
     document.getElementById("songName").style.fontSize = "3vh";
@@ -1162,12 +1169,12 @@ const profileScreen = (nickname) => {
   profileUpdate(nickname ? nickname : username, nickname == undefined);
 };
 
-const fadeInContainer = (id) => {
+const fadeInContainer = (id, displayType = "block") => {
   const el = document.getElementById(id);
   clearTimeout(fadeOutTimers.get(id));
   el.classList.remove("fadeOutAnim");
   el.classList.add("fadeInAnim");
-  el.style.display = "block";
+  el.style.display = displayType;
 };
 
 const fadeOutContainer = (id) => {
@@ -1189,6 +1196,7 @@ const displayClose = () => {
       //PLAY
       clearTimeout(songPlayTimeout);
       updatePlayCard();
+      morphPlayCard(document.getElementById("selectContainer"), false);
       fadeOutContainer("selectContainer");
       document.documentElement.classList.remove("prepared");
     } else if (display == 2) {
@@ -1282,7 +1290,8 @@ const displayClose = () => {
       fadeOutContainer("profileContainer");
     }
     display = [2, 15, 16].includes(display) ? screenBehind : 0;
-    if (display == 1) startVisualizer();
+    if (display == 0) menuScene.start();
+    else if (display == 1) startVisualizer();
   }
 };
 
@@ -1317,8 +1326,8 @@ const menuSelected = (n) => {
       if (!menuTrack) updatePlayCard();
       if (menuTrack) songSelected(tracks.indexOf(menuTrack));
     }
-    document.getElementById("selectContainer").style.display = "flex";
-    document.getElementById("selectContainer").classList.add("fadeInAnim");
+    fadeInContainer("selectContainer", "flex");
+    morphPlayCard(document.getElementById("selectContainer"), true);
     document.getElementsByClassName("tracksSelection")[1].classList.remove("selected");
     document.getElementsByClassName("tracksSelection")[0].classList.add("selected");
   } else if (n == 1) {
