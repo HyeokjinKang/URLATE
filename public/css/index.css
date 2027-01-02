@@ -134,6 +134,44 @@
   color: var(--color-on-ink-accent);
 }
 
+/* ---- Windows download -------------------------------------------------- */
+
+.plate__windows {
+  margin-top: var(--space-sm);
+}
+
+.plate__download {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding-inline: var(--space-sm);
+  border: var(--rule-hair) solid var(--color-on-ink-rule);
+  border-radius: 20px;
+  color: var(--color-on-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color var(--dur-short) var(--ease-out);
+}
+
+.plate__download:hover {
+  border-color: var(--color-on-ink);
+}
+
+.plate__download-note {
+  margin: var(--space-2xs) 0 0;
+  font-size: var(--text-xs);
+  text-align: center;
+  color: var(--color-on-ink-muted);
+}
+
+@media (pointer: coarse) {
+  .plate__windows {
+    display: none;
+  }
+}
+
 /* ---- Feeds ------------------------------------------------------------- */
 
 .feeds {
