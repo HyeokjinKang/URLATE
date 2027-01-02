@@ -47,6 +47,7 @@ const fastRate = 174 / 110;
 import "../modules/toast.js";
 import { createBackdrop } from "../modules/backdrop.js";
 import { createMenuScene, morphPlayCard, paintCardBackdrop } from "../modules/menuScene.js";
+import { enterBody, enterScreen, leaveScreen } from "../modules/screenMotion.js";
 import { registerScreen, isPreparing, screenReady, prepareScreen, openScreen, leaveTo } from "../modules/screens.js";
 import { saveSettings, createVolumeControl } from "../modules/settings.js";
 import { ask, tell, tellError, setDialogSound } from "../modules/dialog.js";
@@ -61,6 +62,7 @@ let profileSong;
 let display = -1;
 let screenBehind = 0;
 const fadeOutTimers = new Map();
+const openScreens = ["menuContainer"];
 let profileid;
 let username = "";
 let picture;
@@ -1162,8 +1164,7 @@ const stopProfileSong = () => {
 
 const infoScreen = () => {
   display = 4;
-  document.getElementById("infoContainer").style.display = "block";
-  document.getElementById("infoContainer").classList.add("fadeInAnim");
+  fadeInContainer("infoContainer");
 };
 
 const optionScreen = () => {
@@ -1178,17 +1179,20 @@ const profileScreen = (nickname) => {
   else display = 15;
   clearTimeout(songPlayTimeout);
   playProfileSong();
-  fadeInContainer("profileContainer");
   loadingOverlayShow();
-  profileUpdate(nickname ? nickname : username, nickname == undefined);
+  fadeInContainer("profileContainer", "block", profileUpdate(nickname ? nickname : username, nickname == undefined));
 };
 
-const fadeInContainer = (id, displayType = "block") => {
+const fadeInContainer = (id, displayType = "block", loaded) => {
   const el = document.getElementById(id);
   clearTimeout(fadeOutTimers.get(id));
   el.classList.remove("fadeOutAnim");
   el.classList.add("fadeInAnim");
   el.style.display = displayType;
+  const previous = openScreens.at(-1);
+  openScreens.push(id);
+  leaveScreen(previous, id);
+  enterScreen(id, previous, loaded);
 };
 
 const fadeOutContainer = (id) => {
@@ -1202,6 +1206,10 @@ const fadeOutContainer = (id) => {
       el.style.display = "none";
     }, 500),
   );
+  openScreens.splice(openScreens.indexOf(id));
+  const next = openScreens.at(-1);
+  leaveScreen(id, next);
+  enterScreen(next, id);
 };
 
 const displayClose = () => {
@@ -1236,17 +1244,14 @@ const displayClose = () => {
       return;
     } else if (display == 6) {
       //PLAY Rank
-      document.getElementById("selectRankContainer").style.opacity = "0";
-      document.getElementById("selectRankContainer").style.pointerEvents = "none";
-      document.getElementById("selectRankInnerContainer").classList.remove("visible");
+      document.getElementById("selectRankContainer").classList.remove("visible");
+      leaveScreen("selectRankContainer");
       display = 1;
       isRankOpened = false;
       return;
     } else if (display == 7) {
       //OPTION Offset
       offsetButton.textContent = offset + "ms";
-      document.getElementById("offsetContainer").classList.remove("fadeInAnim");
-      document.getElementById("offsetContainer").classList.add("fadeOutAnim");
       if (songSelection != -1) {
         const selSong = getSong(songSelection);
         if (selSong) {
@@ -1258,11 +1263,8 @@ const displayClose = () => {
         themeSong.fade(0, 1, 500);
       }
       offsetSong.fade(1, 0, 500);
-      setTimeout(() => {
-        document.getElementById("offsetContainer").classList.remove("fadeOutAnim");
-        document.getElementById("offsetContainer").style.display = "none";
-        offsetSong.stop();
-      }, 500);
+      fadeOutContainer("offsetContainer");
+      setTimeout(() => offsetSong.stop(), 500);
       display = 2;
       return;
     } else if (display == 8) {
@@ -1285,13 +1287,8 @@ const displayClose = () => {
         themeSong.fade(0, 1, 500);
       }
       offsetSong.fade(1, 0, 500);
-      document.getElementById("visualSyncContainer").classList.remove("fadeInAnim");
-      document.getElementById("visualSyncContainer").classList.add("fadeOutAnim");
-      setTimeout(() => {
-        document.getElementById("visualSyncContainer").classList.remove("fadeOutAnim");
-        document.getElementById("visualSyncContainer").style.display = "none";
-        offsetSong.stop();
-      }, 500);
+      fadeOutContainer("visualSyncContainer");
+      setTimeout(() => offsetSong.stop(), 500);
       display = 2;
       return;
     } else if (display == 15 || display == 16) {
@@ -1346,18 +1343,17 @@ const menuSelected = (n) => {
     document.getElementsByClassName("tracksSelection")[0].classList.add("selected");
   } else if (n == 1) {
     //editor
+    leaveScreen("menuContainer");
     leaveTo(`${url}/editor`);
   } else if (n == 2) {
     //advanced
     display = 3;
-    document.getElementById("advancedContainer").style.display = "block";
-    document.getElementById("advancedContainer").classList.add("fadeInAnim");
-    rankUpdate();
+    document.getElementById("rankTableBody").innerHTML = "";
+    fadeInContainer("advancedContainer", "block", rankUpdate());
   } else if (n == 3) {
     //about
-    document.getElementById("aboutContainer").style.display = "flex";
-    document.getElementById("aboutContainer").classList.add("fadeInAnim");
     display = 8;
+    fadeInContainer("aboutContainer", "flex");
   }
 };
 
@@ -1714,10 +1710,9 @@ const settingChanged = (e, v) => {
 };
 
 const showProfile = (name) => {
+  display = 5;
   loadingShow();
-  document.getElementById("infoProfileContainer").style.display = "flex";
-  document.getElementById("infoProfileContainer").classList.add("fadeInAnim");
-  fetch(`${api}/teamProfile/${encodeURIComponent(name)}`, {
+  const loaded = fetch(`${api}/teamProfile/${encodeURIComponent(name)}`, {
     method: "GET",
     credentials: "include",
   })
@@ -1758,13 +1753,13 @@ const showProfile = (name) => {
       }
       document.getElementById("infoProfileBottom").innerHTML = innerHTML;
       loadingHide();
-      display = 5;
     })
     .catch(async (error) => {
       console.error(`Error occurred.\n${error}`);
       await tellError(error);
       location.reload();
     });
+  fadeInContainer("infoProfileContainer", "flex", loaded);
 };
 
 const optionSelect = (n) => {
@@ -1772,6 +1767,7 @@ const optionSelect = (n) => {
   document.getElementsByClassName("optionSelectors")[n].classList.add("optionSelected");
   document.getElementsByClassName("optionShow")[0].classList.remove("optionShow");
   document.getElementsByClassName("optionContentsContainer")[n].classList.add("optionShow");
+  enterBody("optionContainer");
 };
 
 const updateDetails = (n) => {
@@ -1830,16 +1826,14 @@ const showRank = () => {
   uiSound.play("select");
   isRankOpened = true;
   display = 6;
-  document.getElementById("selectRankContainer").style.opacity = "1";
-  document.getElementById("selectRankContainer").style.pointerEvents = "visible";
-  document.getElementById("selectRankInnerContainer").classList.add("visible");
+  document.getElementById("selectRankContainer").classList.add("visible");
+  enterScreen("selectRankContainer");
 };
 
 const offsetSetting = () => {
   offsetDrawnState = "";
   display = 7;
-  document.getElementById("offsetContainer").style.display = "flex";
-  document.getElementById("offsetContainer").classList.add("fadeInAnim");
+  fadeInContainer("offsetContainer", "flex");
   if (!themeSong.playing()) {
     const selSong = getSong(songSelection);
     if (selSong) selSong.fade(1, 0, 500);
@@ -2013,8 +2007,7 @@ const offsetButtonUp = () => {
 
 const visualSyncSetting = () => {
   display = 13;
-  document.getElementById("visualSyncContainer").style.display = "flex";
-  document.getElementById("visualSyncContainer").classList.add("fadeInAnim");
+  fadeInContainer("visualSyncContainer", "flex");
   document.getElementById("visualSyncValueText").textContent = visualSyncOffset + "ms";
 
   if (songSelection != -1) {
@@ -2446,6 +2439,7 @@ registerScreen({
     backdrop.stay();
     startVisualizer();
     playSelectedSong();
+    enterScreen("selectContainer");
     settled.then(refreshRecords);
   },
   hide: () => {

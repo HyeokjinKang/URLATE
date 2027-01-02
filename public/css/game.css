@@ -899,6 +899,15 @@ p {
   }
 }
 
+.containers.fadeInAnim {
+  animation: fadeInAnim 0.2s ease-out 0.08s both;
+}
+
+.containers.fadeOutAnim {
+  animation: fadeOutAnim 0.2s ease-out 0.08s both;
+  pointer-events: none;
+}
+
 #aboutContainer {
   display: none;
   align-items: flex-start;
@@ -1875,6 +1884,13 @@ input[type="number"] {
   float: left;
   margin-left: 6vw;
   z-index: 10;
+  transition: opacity 0s 0.16s;
+}
+
+#selectRankContainer.visible {
+  pointer-events: visible;
+  opacity: 1;
+  transition: none;
 }
 
 #selectRankInnerContainer {
@@ -2667,7 +2683,8 @@ input[type="number"] {
 }
 
 #rankTable {
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   margin: 16vh 10vw 6vh;
   width: 80vw;
   font-size: 2vh;
@@ -2676,10 +2693,10 @@ input[type="number"] {
 #rankTable > thead {
   word-break: keep-all;
   height: 6vh;
-  border-bottom: 1px solid black;
 }
 
 #rankTable > thead th {
+  border-bottom: 1px solid black;
   font-weight: 600;
 }
 

@@ -20,6 +20,7 @@
     <link rel="modulepreload" href="/modules/dialog.js" />
     <link rel="modulepreload" href="/modules/keyNav.js" />
     <link rel="modulepreload" href="/modules/menuScene.js" />
+    <link rel="modulepreload" href="/modules/screenMotion.js" />
     <link rel="modulepreload" href="/modules/screens.js" />
     <link rel="modulepreload" href="/modules/settings.js" />
     <link rel="modulepreload" href="/modules/toast.js" />
@@ -174,14 +175,14 @@
     <div id="selectContainer" class="containers metropolis">
       <canvas id="renderer"></canvas>
       <div id="selectInnerContainer">
-        <div id="selectShortcuts" data-morph-fade>
+        <div id="selectShortcuts">
           <%- include('partials/iconKey', { icon: '', iconClass: 'profilePic', key: 'F3', action: 'profileScreen', title: __('profile'), light: true }) %>
           <div class="line"></div>
           <%- include('partials/iconKey', { icon: '/images/icons/settings.svg', iconClass: 'icon settingsIcon', key: 'F4', action: 'optionScreen', title: __('settings'), light: true }) %>
           <div class="line"></div>
           <%- include('partials/iconKey', { icon: '/images/icons/xmark-circle-ffffff.svg', key: 'ESC', action: 'displayClose', light: true }) %>
         </div>
-        <div id="selectContainerTopLeft" data-morph-fade>
+        <div id="selectContainerTopLeft">
           <img src="/images/ui/tracks.webp" id="tracks" loading="lazy" />
           <div id="tracksLine"></div>
           <span class="tracksSelection selected"> <strong>Official</strong> Pattern</span>
@@ -193,7 +194,7 @@
               <span id="selectTitle"></span>
               <span id="selectArtist"></span>
             </div>
-            <div id="selectContainerTitleRight" data-morph-fade>
+            <div id="selectContainerTitleRight">
               <span id="selectScore">SCORE</span>
               <span id="selectScoreValue"></span>
             </div>
@@ -202,12 +203,12 @@
             <div id="selectContainerAlbumLeft">
               <div id="selectAlbumContainer">
                 <img id="selectAlbum" />
-                <div id="starContainer" data-morph-fade>
+                <div id="starContainer">
                   <span id="selectStars">★★★★★☆☆☆☆☆</span>
                 </div>
               </div>
             </div>
-            <div id="selectContainerAlbumRight" data-morph-fade>
+            <div id="selectContainerAlbumRight">
               <span id="trackStats">TRACK STATISTICS</span>
               <div class="trackStatContainer">
                 <span><%= __('bullet_density') %></span>
@@ -257,7 +258,7 @@
               </div>
             </div>
           </div>
-          <div id="selectContainerInfo" data-morph-fade>
+          <div id="selectContainerInfo">
             <div class="selectInfo">
               <div class="selectInfoTitleContainer">
                 <span class="selectInfoTitle">DIFFICULTY</span>
@@ -297,7 +298,7 @@
             </div>
           </div>
         </div>
-        <div id="selectContainerRight" data-morph-fade>
+        <div id="selectContainerRight">
           <div id="selectContainerRightTitles">
             <span class="sortText selected" data-action="sortSelected" data-arg="0"><%= __('sort_as_name') %></span>
             <span class="sortText" data-action="sortSelected" data-arg="1"><%= __('sort_as_producer') %></span>

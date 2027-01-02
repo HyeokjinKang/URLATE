@@ -129,8 +129,4 @@ export const morphPlayCard = (select, isOpening) => {
   };
   move("selectAlbumContainer", "playCardAlbum");
   move("selectContainerTitleLeft", "playCardSong");
-
-  select.querySelectorAll("[data-morph-fade]").forEach((e) => {
-    e.animate({ opacity: isOpening ? [0, 0, 1] : [1, 0, 0] }, { ...options, easing: "linear" });
-  });
 };
