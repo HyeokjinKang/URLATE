@@ -200,7 +200,7 @@ const updateScaleWarning = () => {
 window.addEventListener("resize", updateScaleWarning);
 
 const settingApply = () => {
-  uiSound.load(settings.sound.hitSound);
+  uiSound.load();
   langDetailSelector.value = settings.general.detailLang;
   canvasResSelector.value = settings.display.canvasRes;
   albumResSelector.value = settings.display.albumRes;
@@ -1628,7 +1628,6 @@ const settingChanged = (e, v) => {
     settings.sound.res = e.value;
   } else if (v == "hitSound") {
     settings.sound.hitSound = e.value;
-    uiSound.load(e.value);
     hitSoundPreview();
   } else if (v == "sensitive") {
     settings.input.sens = e.value / 100;

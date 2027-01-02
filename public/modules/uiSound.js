@@ -1,31 +1,11 @@
 /**
  * uiSound.js
- * Menu sounds and press feedback, built from the hit sound picked in the settings.
+ * Menu sounds and press feedback.
  */
 /* global Howler */
-import { hitSoundSrc, holdTickSoundSrc } from "./utils.js";
-
-const SAMPLES = { hit: hitSoundSrc, tick: holdTickSoundSrc };
-
-// rate: playback rate (1.122 = +2 semitones), at: seconds from the start of the cue
-const CUES = {
-  hover: [{ sample: "tick", gain: 0.4 }],
-  move: [{ sample: "tick", gain: 0.8 }],
-  select: [{ sample: "hit", gain: 0.6 }],
-  back: [{ sample: "hit", gain: 0.5, rate: 0.794 }],
-  on: [{ sample: "tick", gain: 0.9, rate: 1.189 }],
-  off: [{ sample: "tick", gain: 0.9, rate: 0.841 }],
-  start: [
-    { sample: "hit", gain: 0.8 },
-    { sample: "tick", gain: 0.9, rate: 1.122, at: 0.08 },
-    { sample: "tick", gain: 0.6, rate: 1.335, at: 0.16 },
-  ],
-  deny: [
-    { sample: "tick", gain: 0.9, rate: 0.667 },
-    { sample: "tick", gain: 0.9, rate: 0.667, at: 0.09 },
-  ],
-};
-
+const CUES = ["hover", "move", "select", "back", "on", "off", "start", "deny"];
+const VARIED_CUES = ["hover", "move"];
+const VARIATION = 0.025;
 const REPEAT_GAP_MS = 40;
 const PRESS_MS = 250;
 const PRESS_EASING = "cubic-bezier(0.34, 1.56, 0.64, 1)";
@@ -35,63 +15,51 @@ const PRESS_EASING = "cubic-bezier(0.34, 1.56, 0.64, 1)";
  * @param {() => object} getSettings
  */
 export const createUiSound = (getSettings) => {
-  let buffers = {};
-  let loading = null;
+  const buffers = {};
   const playedAt = {};
 
   // Howler suspends the audio context after 30 seconds without a Web Audio sound.
   Howler.autoSuspend = false;
 
-  /**
-   * Load the samples of a hit sound.
-   * @param {string} name
-   */
-  const load = async (name) => {
-    if (!Howler.ctx || loading == name) return;
-    loading = name;
+  const load = async () => {
+    if (!Howler.ctx) return;
     try {
-      const entries = await Promise.all(
-        Object.entries(SAMPLES).map(async ([sample, src]) => {
-          const res = await fetch(src(name));
+      await Promise.all(
+        CUES.map(async (cue) => {
+          const res = await fetch(`/sounds/ui/${cue}.wav`);
           if (!res.ok) throw new Error(`${res.status} ${res.url}`);
-          return [sample, await Howler.ctx.decodeAudioData(await res.arrayBuffer())];
+          buffers[cue] = await Howler.ctx.decodeAudioData(await res.arrayBuffer());
         }),
       );
-      if (loading == name) buffers = Object.fromEntries(entries);
     } catch (error) {
-      if (loading == name) loading = null;
       console.error(`Failed to load the menu sounds.\n${error}`);
     }
   };
 
-  const schedule = (cue) => {
+  const start = (cue) => {
     const { master, effect } = getSettings().sound.volume;
-    const { ctx } = Howler;
-    for (const { sample, gain, rate = 1, at = 0 } of CUES[cue]) {
-      if (!buffers[sample]) return;
-      const source = ctx.createBufferSource();
-      const volume = ctx.createGain();
-      source.buffer = buffers[sample];
-      source.playbackRate.value = rate;
-      volume.gain.value = gain * master * effect;
-      source.connect(volume).connect(ctx.destination);
-      source.start(ctx.currentTime + at);
-    }
+    const source = Howler.ctx.createBufferSource();
+    const volume = Howler.ctx.createGain();
+    source.buffer = buffers[cue];
+    if (VARIED_CUES.includes(cue)) source.playbackRate.value = 1 + (Math.random() * 2 - 1) * VARIATION;
+    volume.gain.value = master * effect;
+    source.connect(volume).connect(Howler.ctx.destination);
+    source.start();
   };
 
   /**
    * Play a menu sound.
-   * @param {keyof typeof CUES} cue
+   * @param {string} cue
    */
   const play = (cue) => {
     const now = performance.now();
-    if (!buffers.hit || now - (playedAt[cue] ?? -Infinity) < REPEAT_GAP_MS) return;
+    if (!buffers[cue] || now - (playedAt[cue] ?? -Infinity) < REPEAT_GAP_MS) return;
     playedAt[cue] = now;
-    if (Howler.ctx.state == "running") schedule(cue);
+    if (Howler.ctx.state == "running") start(cue);
     else if (navigator.userActivation?.hasBeenActive) {
       Howler.ctx
         .resume()
-        .then(() => schedule(cue))
+        .then(() => start(cue))
         .catch(() => {});
     }
   };

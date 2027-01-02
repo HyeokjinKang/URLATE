@@ -418,7 +418,7 @@ const applyPattern = (data) => {
 };
 
 const settingApply = () => {
-  uiSound.load(settings.sound.hitSound);
+  uiSound.load();
   tick = new Howl({
     src: [hitSoundSrc(settings.sound.hitSound)],
     volume: settings.sound.volume.hitSound,
