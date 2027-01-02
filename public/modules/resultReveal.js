@@ -64,7 +64,7 @@ export const revealResult = ({ container, lead, step, counters, onShow, onRank }
 
   return {
     finish: () => {
-      if (!isShown || isRanked) return;
+      if (!isShown) return;
       render(Infinity);
       container
         .getAnimations({ subtree: true })

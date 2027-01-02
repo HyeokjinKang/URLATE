@@ -480,6 +480,7 @@ body.pointerLocked #volumeOverlay {
 
 #scoreInfoRank {
   position: relative;
+  z-index: -1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -845,19 +846,27 @@ body.pointerLocked #volumeOverlay {
 }
 
 #scoreInfoRank[data-rank="S"] {
+  --cuts: 1;
   --slash: #faeb1f;
 }
 
 #scoreInfoRank[data-rank="A"] {
+  --cuts: 2;
   --slash: #42e24f;
 }
 
 #scoreInfoRank[data-rank="B"] {
+  --cuts: 3;
   --slash: #22c7f0;
 }
 
 #scoreInfoRank[data-rank="C"] {
+  --cuts: 4;
   --slash: #f14b66;
+}
+
+#scoreInfoRank[data-rank="F"] {
+  --cuts: 5;
 }
 
 #rankSlash {
@@ -952,6 +961,51 @@ body.pointerLocked #volumeOverlay {
   --from: -636px, 397px;
 }
 
+.rankCut {
+  fill: #000;
+  transform-box: fill-box;
+  transform-origin: bottom left;
+}
+
+.rankCut:nth-of-type(2),
+.rankTrail:nth-of-type(2) {
+  --cut: 1;
+}
+
+.rankCut:nth-of-type(3),
+.rankTrail:nth-of-type(3) {
+  --cut: 2;
+}
+
+.rankCut:nth-of-type(4),
+.rankTrail:nth-of-type(4) {
+  --cut: 3;
+}
+
+.rankCut:nth-of-type(5),
+.rankTrail:nth-of-type(5) {
+  --cut: 4;
+}
+
+.rankTrail {
+  stroke-dasharray: 8000;
+}
+
+.reveal .rankMark svg {
+  animation: cutNudge var(--step) calc(var(--lead) + var(--step) * 18) cubic-bezier(0.16, 1, 0.3, 1) var(--cuts, 0);
+}
+
+.reveal .rankCut {
+  animation: cutDraw calc(var(--step) * 0.6) calc(var(--lead) + var(--step) * (18 + var(--cut, 0)))
+    cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+
+.reveal .rankTrail {
+  animation:
+    trailDraw calc(var(--step) * 0.8) calc(var(--lead) + var(--step) * (18 + var(--cut, 0))) ease-out both,
+    trailFade calc(var(--step) * 2.5) calc(var(--lead) + var(--step) * (18 + var(--cut, 0))) ease-in;
+}
+
 .reveal .rankMark[data-rank="SS"] svg {
   animation: rainbow 6s calc(var(--lead) + var(--step) * 16) linear infinite;
 }
@@ -988,6 +1042,33 @@ body.pointerLocked #volumeOverlay {
   }
 }
 
+@keyframes cutDraw {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes cutNudge {
+  from {
+    translate: 0.8vh -0.5vh;
+  }
+}
+
+@keyframes trailDraw {
+  from {
+    stroke-dashoffset: 8000;
+  }
+}
+
+@keyframes trailFade {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes slashDraw {
   from {
     opacity: 1;
@@ -1012,7 +1093,10 @@ body.pointerLocked #volumeOverlay {
 
 @media (prefers-reduced-motion: reduce) {
   .reveal .rankMark,
+  .reveal .rankMark svg,
   .reveal .rankMark[data-rank="SS"] svg,
+  .reveal .rankCut,
+  .reveal .rankTrail,
   .reveal #rankSlash {
     animation: none;
   }
