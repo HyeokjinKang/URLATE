@@ -750,6 +750,7 @@ body {
 .helpKey .key {
   font-size: 1.5vh;
   color: #555;
+  border-color: #555;
 }
 
 .backText .key {
