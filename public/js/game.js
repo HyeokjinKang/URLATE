@@ -49,6 +49,7 @@ import { createBackdrop } from "../modules/backdrop.js";
 import { createMenuScene, morphPlayCard, paintCardBackdrop } from "../modules/menuScene.js";
 import { registerScreen, isPreparing, screenReady, prepareScreen, openScreen, leaveTo } from "../modules/screens.js";
 import { saveSettings, createVolumeControl } from "../modules/settings.js";
+import { createUiSound, pressElement } from "../modules/uiSound.js";
 import { escapeHtml, safeUrl, HIT_SOUNDS, hitSoundSrc, holdTickSoundSrc } from "../modules/utils.js";
 
 let settings = [];
@@ -144,6 +145,8 @@ let offsetSong = new Howl({
   loop: true,
 });
 
+const uiSound = createUiSound(() => settings);
+
 let songPlayTimeout;
 let playTimeout;
 let isHidden = isPreparing();
@@ -208,6 +211,7 @@ const updateProfilePic = (src, isExplicit) => {
 };
 
 const settingApply = () => {
+  uiSound.load();
   langDetailSelector.value = settings.general.detailLang;
   canvasResSelector.value = settings.display.canvasRes;
   albumResSelector.value = settings.display.albumRes;
@@ -833,8 +837,10 @@ const songSelected = (n) => {
   if (songSelection == n) {
     //play
     if (!hasPattern(tracks[songSelection])) {
+      uiSound.play("deny");
       alert(notAvailable);
     } else {
+      uiSound.play("start");
       display = 0;
       document.getElementById("selectInnerContainer").classList.add("fadeOut");
       backdrop.leave();
@@ -855,6 +861,7 @@ const songSelected = (n) => {
     loadingHide();
     return;
   }
+  if (songSelection != -1) uiSound.play("move");
   const track = tracks[n];
   const now = performance.now();
   const settled = now - lastSelectTime > SELECT_SETTLE_MS;
@@ -922,11 +929,13 @@ const songSelected = (n) => {
 
 const textDisabled = () => {
   disableText = !disableText;
+  uiSound.play(disableText ? "on" : "off");
   saveMods();
 };
 
 const autoPlayToggled = () => {
   autoPlay = !autoPlay;
+  uiSound.play(autoPlay ? "on" : "off");
   saveMods();
 };
 
@@ -981,6 +990,7 @@ const updateRanks = () => {
 };
 
 const medalDescription = () => {
+  uiSound.play("select");
   alert(medalDesc);
 };
 
@@ -1192,6 +1202,7 @@ const fadeOutContainer = (id) => {
 
 const displayClose = () => {
   if (!loading && display > 0) {
+    uiSound.play("back");
     if (display == 1) {
       //PLAY
       clearTimeout(songPlayTimeout);
@@ -1798,6 +1809,7 @@ const updateDetails = (n) => {
 };
 
 const difficultySelected = (n, isInitializing) => {
+  uiSound.play("move");
   difficultySelection = n;
   localStorage.difficultySelection = n;
   saveSelectPreferences();
@@ -1812,6 +1824,7 @@ const difficultySelected = (n, isInitializing) => {
 };
 
 const showRank = () => {
+  uiSound.play("select");
   isRankOpened = true;
   display = 6;
   document.getElementById("selectRankContainer").style.opacity = "1";
@@ -2288,6 +2301,7 @@ const scrollEvent = (e) => {
     if (!settings.input.wheelReverse) delta *= -1;
     if (shiftDown) {
       volumeControl.step(delta == 1);
+      uiSound.play("move");
     }
   }
 };
@@ -2312,8 +2326,10 @@ document.addEventListener("keydown", (e) => {
     } else if (key == "tab") {
       e.preventDefault();
       difficultySelected(difficultySelection + 1 == 3 ? 0 : difficultySelection + 1);
+      pressElement(document.getElementsByClassName("difficultySelected")[0]);
     } else if (key == "enter") {
       e.preventDefault();
+      pressElement(document.getElementsByClassName("songSelected")[0]);
       songSelected(songSelection);
     } else if (key == "f2") {
       e.preventDefault();
@@ -2457,13 +2473,69 @@ const clickActions = {
   warningSkip,
 };
 
+const SELECT_ACTIONS = [
+  "changeProfile",
+  "bannerToggle",
+  "goTutorial",
+  "infoScreen",
+  "logout",
+  "menuSelected",
+  "offsetSetting",
+  "optionScreen",
+  "optionSelect",
+  "profileScreen",
+  "showProfile",
+  "tutorialSkip",
+  "visualSyncSetting",
+];
+const SELF_SOUNDING_ACTIONS = [
+  "autoPlayToggled",
+  "difficultySelected",
+  "displayClose",
+  "hitSoundPreview",
+  "medalDescription",
+  "rankToggle",
+  "songSelected",
+  "textDisabled",
+];
+const HOVER_ACTIONS = new Set([...SELECT_ACTIONS, ...SELF_SOUNDING_ACTIONS, "sortSelected"]);
+const SELECTED = ".optionSelected, .sortText.selected, .difficultySelected, .editable:not(.clickable)";
+
+// The offset and sync screens play a metronome to tap along to.
+const isCalibrating = () => display == 7 || display == 13;
+
+const playClickSound = (target) => {
+  const { action } = target.dataset;
+  if (isCalibrating() || target.matches(SELECTED)) return;
+  if (SELECT_ACTIONS.includes(action)) uiSound.play("select");
+  else if (action == "sortSelected") uiSound.play("move");
+};
+
+uiSound.watchHover((target) => {
+  const element = target.closest("[data-action]");
+  if (!element || isCalibrating() || element.matches(SELECTED)) return null;
+  return HOVER_ACTIONS.has(element.dataset.action) ? element : null;
+});
+
+const playSettingSound = ({ type }, target) => {
+  if (target.dataset.setting == "hitSound") return;
+  if (target.type == "range") {
+    if (type == "input") uiSound.play("move");
+  } else if (type == "change") {
+    if (target.type == "checkbox") uiSound.play(target.checked ? "on" : "off");
+    else uiSound.play("move");
+  }
+};
+
 // data-arg is always a string, so numeric actions convert it with Number();
 // otherwise e.g. sortSelected would receive "0" instead of 0.
 document.addEventListener("click", (event) => {
   const target = event.target.closest("[data-action]");
   if (!target) return;
   const action = clickActions[target.dataset.action];
-  if (action) action(target.dataset.arg, event);
+  if (!action) return;
+  playClickSound(target);
+  action(target.dataset.arg, event);
 });
 
 // range inputs fire "input", selects and checkboxes fire "change" -- listen for both.
@@ -2471,6 +2543,7 @@ const handleSettingChange = (event) => {
   const target = event.target.closest("[data-setting]");
   if (!target) return;
   settingChanged(target, target.dataset.setting);
+  playSettingSound(event, target);
   if (target.type == "range") sliderFill(target);
 };
 document.addEventListener("input", handleSettingChange);

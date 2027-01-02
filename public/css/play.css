@@ -825,3 +825,21 @@ body.pointerLocked #volumeOverlay {
 #floatingResumeContainer {
   will-change: transform;
 }
+
+/* ---- Press feedback ----------------------------------------------------- */
+
+.menuBtn {
+  transform-origin: left;
+}
+
+#retryButton,
+#nextButton {
+  transition: scale 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.menuBtn:active:not(.disabled),
+#retryButton:active,
+#nextButton:active {
+  scale: 0.95;
+  transition-duration: 0.05s;
+}
