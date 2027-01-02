@@ -45,10 +45,16 @@
             <p class="plate__lede"><%= __('idx_lede') %></p>
           </div>
           <div class="plate__enter">
-            <p class="label plate__enter-label">
-              <%= __('idx_signin') %>
-              →
-            </p>
+            <div class="plate__enter-head">
+              <p class="label plate__enter-label">
+                <%= __('idx_signin') %>
+                →
+              </p>
+              <a class="plate__windows" href="/download/windows" rel="nofollow"
+                ><%= __('idx_windows') %>
+                <span aria-hidden="true">&darr;</span></a
+              >
+            </div>
             <div
               class="g_id_signin"
               data-type="standard"

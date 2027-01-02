@@ -8,6 +8,7 @@ import { logger } from "./logger";
 import { visitorHeaders } from "./visitor";
 import { errorHandler, notFoundHandler, sendError, setStaticPageCsp } from "./middleware";
 import { inlineCss } from "./assets";
+import { windowsInstaller } from "./windows";
 import { URL } from "url";
 import { createHash, randomBytes } from "crypto";
 
@@ -164,6 +165,10 @@ app.get("/", authPageLimiter, (req, res) => {
     googleClientId: googleClientId,
     cspNonce: withAuthPageCsp(res, true),
   });
+});
+
+app.get("/download/windows", authPageLimiter, async (req, res) => {
+  res.redirect(await windowsInstaller());
 });
 
 const LANG_COOKIE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
