@@ -30,9 +30,7 @@
         <div id="scoreAlbum"></div>
         <div id="scoreAlbumInfo">
           <span id="scoreTitle">Title</span>
-          <br />
           <span id="scoreArtist">Artist</span>
-          <br />
           <% if (mode == "test") { %>
           <span id="scoreDifficulty"><span id="scoreDifficultyNum">?</span> Testing Mode</span>
           <% } else { %>
@@ -40,10 +38,10 @@
             ><span id="scoreDifficultyNum">?</span> <span id="scoreDifficultyName"></span
           ></span>
           <% } %>
-          <br /><br />
-          <canvas id="missPointCanvas"></canvas>
-          <br />
-          <span id="missPoint">Miss Point</span>
+          <div id="timingGraph">
+            <canvas id="timingCanvas"></canvas>
+            <div id="timingLabels"><span>FAST</span><span>LATE</span></div>
+          </div>
         </div>
       </div>
       <div id="resultContainer">
@@ -62,7 +60,12 @@
           <span class="scoreValue" id="accuracyText">0.0%</span>
         </div>
         <div id="scoreInfoRank">
-          <img id="rankImg" src="" />
+          <div id="rankSlash"></div>
+          <% for (const rank of ["SS", "S", "A", "B", "C", "F"]) { %>
+          <div class="rankMark" data-rank="<%= rank %>">
+            <%- include(`../public/images/ranks/${rank.toLowerCase()}.svg`) %>
+          </div>
+          <% } %>
         </div>
         <div id="scoreInfoJudge">
           <div id="scoreJudgeLeft">

@@ -3,7 +3,7 @@
  * Menu sounds and press feedback.
  */
 /* global Howler */
-const CUES = ["hover", "move", "select", "back", "on", "off", "start", "deny"];
+const CUES = ["hover", "move", "select", "back", "on", "off", "start", "deny", "rank"];
 const VARIED_CUES = ["hover", "move"];
 const VARIATION = 0.025;
 const REPEAT_GAP_MS = 40;
