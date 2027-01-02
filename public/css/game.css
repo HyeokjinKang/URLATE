@@ -2039,14 +2039,6 @@ input[type="number"] {
   background-color: #f2f2f2;
 }
 
-.syncStepper .iconKey {
-  margin: 1.2vh 0;
-}
-
-.syncStepper .key {
-  font-size: 1.3vh;
-}
-
 .syncStepperButton:hover {
   background-color: #e6e6e6;
 }
@@ -2901,6 +2893,7 @@ input[type="number"] {
 .clickable:active:not(.menuSelector),
 .optionSelectors:active:not(.optionSelected),
 .optionButton:active,
+.syncStepperButton:active,
 .trackModsValue[data-action]:active,
 .difficulty:active,
 .sortText:active:not(.selected),

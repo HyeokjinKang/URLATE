@@ -509,8 +509,18 @@
             <div class="optionRow">
               <p class="optionSemiTitle"><%= __('sync') %></p>
               <div class="optionControl syncStepper">
-                <%- include('partials/iconKey', { icon: '/images/icons/minus.svg', iconClass: 'syncStepperButton', key: '↓', action: 'visualSyncDown' }) %>
-                <%- include('partials/iconKey', { icon: '/images/icons/plus.svg', iconClass: 'syncStepperButton', key: '↑', action: 'visualSyncUp' }) %>
+                <img
+                  src="/images/icons/minus.svg"
+                  class="syncStepperButton clickable"
+                  data-action="visualSyncDown"
+                  loading="lazy"
+                />
+                <img
+                  src="/images/icons/plus.svg"
+                  class="syncStepperButton clickable"
+                  data-action="visualSyncUp"
+                  loading="lazy"
+                />
               </div>
             </div>
             <div class="optionRow">
