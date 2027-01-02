@@ -55,17 +55,17 @@ body {
 
 .mainIcon {
   filter: drop-shadow(0 0 10px rgba(50, 50, 50, 0.2));
-  height: 18vh;
+  height: 12vh;
 }
 
 .fadeIcon {
   position: absolute;
-  height: 18vh;
+  height: 12vh;
   opacity: 0;
   transition-duration: 0.2s;
 }
 
-.fadeIcon:hover {
+.menuSelector:hover .fadeIcon {
   opacity: 1;
 }
 
@@ -305,7 +305,7 @@ p {
   opacity: 1;
 }
 
-#profilePic {
+.profilePic {
   cursor: var(--cursor-pointer);
   height: 5vh;
   width: 5vh;
@@ -374,14 +374,103 @@ p {
 }
 
 .menuSelector {
-  width: 13vw;
+  display: flex;
+  text-align: left;
+  align-items: center;
+}
+
+.menuText {
   display: flex;
   flex-direction: column;
-  text-align: center;
-  align-items: center;
+  margin-left: 2.5vh;
+}
+
+#menuSide {
+  display: flex;
+  flex-direction: column;
   justify-content: center;
-  margin-left: 1vw;
-  margin-right: 1vw;
+  gap: 6vh;
+  margin-left: 4vw;
+}
+
+/* ---- Play card ---------------------------------------------------------- */
+
+#playCardInner {
+  position: relative;
+  box-sizing: border-box;
+  width: min(80vh, 58vw);
+  height: 44vh;
+  padding: 5vh;
+  justify-content: space-between;
+  align-items: center;
+  overflow: hidden;
+  color: #fff;
+  background-color: #000;
+  border-radius: 2vh;
+  box-shadow: 0 0 2vh rgba(70, 70, 70, 0.1);
+}
+
+#playCardBackdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(30px) saturate(110%);
+  opacity: 0.5;
+  transform: scale(1.3);
+}
+
+#playCardLeft {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin-right: 3vh;
+}
+
+#playCardSong {
+  display: flex;
+  flex-direction: column;
+}
+
+#playCardTitle,
+#playCardArtist {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+#playCardTitle {
+  -webkit-line-clamp: 2;
+  font-size: 4vh;
+}
+
+#playCardArtist {
+  -webkit-line-clamp: 1;
+  font-size: 2vh;
+}
+
+#playCardMenu {
+  display: flex;
+  align-items: center;
+}
+
+#playCardIcon {
+  display: flex;
+}
+
+#playCard .menuTitle {
+  font-size: 5vh;
+}
+
+#playCardAlbum {
+  position: relative;
+  max-width: 50%;
+  max-height: 100%;
 }
 
 .clickable {
@@ -423,6 +512,30 @@ p {
 .escKeyLight {
   color: rgba(255, 255, 255, 0.8);
   border-color: rgba(255, 255, 255, 0.6);
+}
+
+#selectShortcuts {
+  position: fixed;
+  top: 6vh;
+  right: calc(5vw + 8.6vh + 2.8vw);
+  display: flex;
+  gap: 1.5vw;
+}
+
+.selectShortcut {
+  display: flex;
+  align-items: center;
+}
+
+.selectShortcut .icon {
+  filter: invert(1);
+}
+
+.selectShortcut .profilePic {
+  box-sizing: border-box;
+  height: 3vh;
+  width: 3vh;
+  border-color: #fff;
 }
 
 .overlayTitle {

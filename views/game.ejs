@@ -73,7 +73,7 @@
     </div>
     <div id="header">
       <div id="headerLeft">
-        <img src="" id="profilePic" data-action="profileScreen" />
+        <img src="" id="profilePic" class="profilePic" data-action="profileScreen" />
         <span id="name" class="metropolis" data-action="profileScreen">USERNAME</span>
       </div>
       <div id="headerRight">
@@ -83,9 +83,27 @@
           <a id="noticeText" target="_blank" rel="noopener noreferrer"></a>
           <div class="line"></div>
         </span>
-        <img src="/images/icons/info-circle.svg" class="icon clickable" data-action="infoScreen" />
+        <img
+          src="/images/icons/help-circle.svg"
+          class="icon clickable"
+          title="<%= __('about_title') %>"
+          data-action="menuSelected"
+          data-arg="3"
+        />
         <div class="line"></div>
-        <img src="/images/icons/settings.svg" class="icon clickable" data-action="optionScreen" />
+        <img
+          src="/images/icons/info-circle.svg"
+          class="icon clickable"
+          title="<%= __('credits') %>"
+          data-action="infoScreen"
+        />
+        <div class="line"></div>
+        <img
+          src="/images/icons/settings.svg"
+          class="icon clickable"
+          title="<%= __('settings') %>"
+          data-action="optionScreen"
+        />
       </div>
     </div>
     <div id="tutorialInformation" class="containers metropolis">
@@ -102,37 +120,49 @@
       </div>
     </div>
     <div id="menuContainer">
-      <div class="menuSelector clickable" data-action="menuSelected" data-arg="0">
-        <div class="fadeIconContainer">
-          <img src="/images/nav/play.webp" class="mainIcon" loading="lazy" />
-          <img src="/images/nav/play-active.webp" class="fadeIcon" loading="lazy" />
+      <div id="playCard" class="menuSelector clickable" data-action="menuSelected" data-arg="0">
+        <div id="playCardInner" class="fadeIconContainer">
+          <img id="playCardBackdrop" alt="" />
+          <div id="playCardLeft">
+            <div id="playCardSong" class="metropolis">
+              <span id="playCardTitle"></span>
+              <span id="playCardArtist"></span>
+            </div>
+            <div id="playCardMenu">
+              <div id="playCardIcon">
+                <img src="/images/nav/play.webp" class="mainIcon" loading="lazy" />
+                <img src="/images/nav/play-active.webp" class="fadeIcon" loading="lazy" />
+              </div>
+              <div class="menuText">
+                <span class="menuTitle"><%= __('play_title') %></span>
+                <span class="light menuSubtitle"><%= __('play_subtitle') %></span>
+              </div>
+            </div>
+          </div>
+          <img id="playCardAlbum" alt="" />
         </div>
-        <span class="menuTitle"><%= __('play_title') %></span>
-        <span class="light menuSubtitle"><%= __('play_subtitle') %></span>
       </div>
-      <div class="menuSelector clickable" data-action="menuSelected" data-arg="1">
-        <div class="fadeIconContainer">
-          <img src="/images/nav/editor.webp" class="mainIcon" loading="lazy" />
-          <img src="/images/nav/editor-active.webp" class="fadeIcon" loading="lazy" />
+      <div id="menuSide">
+        <div class="menuSelector clickable" data-action="menuSelected" data-arg="1">
+          <div class="fadeIconContainer">
+            <img src="/images/nav/editor.webp" class="mainIcon" loading="lazy" />
+            <img src="/images/nav/editor-active.webp" class="fadeIcon" loading="lazy" />
+          </div>
+          <div class="menuText">
+            <span class="menuTitle"><%= __('editor_title') %></span>
+            <span class="light menuSubtitle"><%= __('editor_subtitle') %></span>
+          </div>
         </div>
-        <span class="menuTitle"><%= __('editor_title') %></span>
-        <span class="light menuSubtitle"><%= __('editor_subtitle') %></span>
-      </div>
-      <div class="menuSelector clickable" data-action="menuSelected" data-arg="2">
-        <div class="fadeIconContainer">
-          <img src="/images/nav/rank.webp" class="mainIcon" loading="lazy" />
-          <img src="/images/nav/rank-active.webp" class="fadeIcon" loading="lazy" />
+        <div class="menuSelector clickable" data-action="menuSelected" data-arg="2">
+          <div class="fadeIconContainer">
+            <img src="/images/nav/rank.webp" class="mainIcon" loading="lazy" />
+            <img src="/images/nav/rank-active.webp" class="fadeIcon" loading="lazy" />
+          </div>
+          <div class="menuText">
+            <span class="menuTitle"><%= __('rank_title') %></span>
+            <span class="light menuSubtitle"><%= __('rank_subtitle') %></span>
+          </div>
         </div>
-        <span class="menuTitle"><%= __('rank_title') %></span>
-        <span class="light menuSubtitle"><%= __('rank_subtitle') %></span>
-      </div>
-      <div class="menuSelector clickable" data-action="menuSelected" data-arg="3">
-        <div class="fadeIconContainer">
-          <img src="/images/nav/info.webp" class="mainIcon" loading="lazy" />
-          <img src="/images/nav/info-active.webp" class="fadeIcon" loading="lazy" />
-        </div>
-        <span class="menuTitle"><%= __('about_title') %></span>
-        <span class="light menuSubtitle"><%= __('about_subtitle') %></span>
       </div>
     </div>
     <div id="selectContainer" class="containers metropolis">
@@ -145,6 +175,16 @@
           loading="lazy"
         />
         <span class="escKey escKeyLight">ESC</span>
+        <div id="selectShortcuts">
+          <div class="selectShortcut clickable" title="<%= __('profile') %>" data-action="profileScreen">
+            <img src="" class="profilePic" />
+            <span class="key">F3</span>
+          </div>
+          <div class="selectShortcut clickable" title="<%= __('settings') %>" data-action="optionScreen">
+            <img src="/images/icons/settings.svg" class="icon" />
+            <span class="key">F4</span>
+          </div>
+        </div>
         <div id="selectContainerTopLeft">
           <img src="/images/ui/tracks.webp" id="tracks" loading="lazy" />
           <div id="tracksLine"></div>
