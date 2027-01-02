@@ -1,16 +1,8 @@
 /**
  * menuScene.js
- * Moving parts of the main menu: bullets in the background, the play card and its opening.
+ * Moving parts of the play card: its tilt, its backdrop and its growth into the select screen.
  */
 
-const COLORS = ["#09b8f5", "#fed705", "#30d99b"];
-const BULLET_OPACITY = 0.3;
-const BULLET_INTERVAL_MS = 400;
-const BULLET_RATIO = 1 / 90;
-const CROSS_MS = [5000, 9000];
-const MAX_ANGLE = Math.PI / 10;
-const BURST_COUNT = 8;
-const BURST_MS = 500;
 const TILT_DEG = 5;
 const TILT_FOLLOW_MS = 90;
 const MAX_STEP_MS = 50;
@@ -20,123 +12,18 @@ const CLOSE_MS = 400;
 const EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const random = (min, max) => min + Math.random() * (max - min);
-
-const distanceToSegment = (px, py, a, b) => {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const length = dx * dx + dy * dy;
-  const t = length ? Math.min(1, Math.max(0, ((px - a.x) * dx + (py - a.y) * dy) / length)) : 0;
-  return Math.hypot(px - a.x - dx * t, py - a.y - dy * t);
-};
 
 /**
- * Animate the main menu.
+ * Tilt the play card toward the pointer and drift its backdrop.
  * @param {HTMLElement} menu
  * @param {() => boolean} isActive - whether the menu is the screen being shown
  */
 export const createMenuScene = (menu, isActive) => {
-  const canvas = menu.querySelector("#menuBullets");
-  const ctx = canvas.getContext("2d");
   const card = menu.querySelector("#playCardInner");
   const tilt = { x: 0, y: 0 };
   const target = { x: 0, y: 0 };
-  let bullets = [];
-  let bursts = [];
-  let pointer = null;
-  let lastPointer = null;
   let frame = null;
   let lastTime = 0;
-  let nextBullet = 0;
-
-  const resize = () => {
-    const ratio = Math.min(window.devicePixelRatio, 2);
-    canvas.width = Math.round(window.innerWidth * ratio);
-    canvas.height = Math.round(window.innerHeight * ratio);
-  };
-
-  const addBullet = (progress = 0) => {
-    const { innerWidth: width, innerHeight: height } = window;
-    const radius = width * BULLET_RATIO * random(0.5, 1);
-    const isLeft = Math.random() < 0.5;
-    const angle = random(-MAX_ANGLE, MAX_ANGLE) + (isLeft ? 0 : Math.PI);
-    const speed = (width / random(...CROSS_MS)) * (radius / (width * BULLET_RATIO) + 0.3);
-    const vx = Math.cos(angle) * speed;
-    const vy = Math.sin(angle) * speed;
-    const time = (progress * width) / speed;
-    bullets.push({
-      x: (isLeft ? -radius * 2 : width + radius * 2) + vx * time,
-      y: random(0, height) + vy * time,
-      vx,
-      vy,
-      angle,
-      radius,
-      color: COLORS[Math.floor(Math.random() * COLORS.length)],
-    });
-  };
-
-  const burst = ({ x, y, radius, color }, time) => {
-    for (let i = 0; i < BURST_COUNT; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const distance = radius * random(2, 5);
-      bursts.push({
-        x,
-        y,
-        dx: Math.cos(angle) * distance,
-        dy: Math.sin(angle) * distance,
-        radius: radius * random(0.2, 0.5),
-        color,
-        start: time,
-      });
-    }
-  };
-
-  const drawBullets = (time, elapsed) => {
-    const { innerWidth: width, innerHeight: height } = window;
-    const ratio = canvas.width / width;
-    if (time >= nextBullet) {
-      addBullet();
-      nextBullet = time + BULLET_INTERVAL_MS;
-    }
-
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.globalAlpha = BULLET_OPACITY;
-    bullets = bullets.filter((bullet) => {
-      bullet.x += bullet.vx * elapsed;
-      bullet.y += bullet.vy * elapsed;
-      const { x, y, angle, radius } = bullet;
-      if (pointer && distanceToSegment(x, y, lastPointer ?? pointer, pointer) < radius * 1.5) {
-        burst(bullet, time);
-        return false;
-      }
-      const cos = Math.cos(angle) * ratio;
-      const sin = Math.sin(angle) * ratio;
-      ctx.setTransform(cos, sin, -sin, cos, x * ratio, y * ratio);
-      ctx.fillStyle = bullet.color;
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0.5 * Math.PI, 1.5 * Math.PI);
-      ctx.lineTo(radius * 2, 0);
-      ctx.fill();
-      const margin = radius * 3;
-      return x > -margin && x < width + margin && y > -margin && y < height + margin;
-    });
-    lastPointer = pointer;
-
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    bursts = bursts.filter(({ x, y, dx, dy, radius, color, start }) => {
-      const p = (time - start) / BURST_MS;
-      if (p >= 1) return false;
-      const eased = 1 - (1 - p) ** 3;
-      ctx.globalAlpha = 1 - p;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(x + dx * eased, y + dy * eased, radius, 0, Math.PI * 2);
-      ctx.fill();
-      return true;
-    });
-    ctx.globalAlpha = 1;
-  };
 
   const tiltCard = (elapsed) => {
     const follow = 1 - Math.exp(-elapsed / TILT_FOLLOW_MS);
@@ -160,33 +47,25 @@ export const createMenuScene = (menu, isActive) => {
     }
     const elapsed = Math.min(time - lastTime, MAX_STEP_MS);
     lastTime = time;
-    drawBullets(time, elapsed);
     tiltCard(elapsed);
     frame = requestAnimationFrame(loop);
   };
 
-  window.addEventListener("resize", resize);
   document.addEventListener("pointermove", ({ clientX, clientY, pointerType }) => {
     if (frame == null || pointerType == "touch") return;
-    pointer = { x: clientX, y: clientY };
     const rect = card.parentElement.getBoundingClientRect();
     const clamp = (value) => Math.min(1, Math.max(-1, value));
     target.x = clamp(((clientX - rect.left) / rect.width) * 2 - 1);
     target.y = clamp(((clientY - rect.top) / rect.height) * 2 - 1);
   });
   document.documentElement.addEventListener("pointerleave", () => {
-    pointer = null;
     target.x = 0;
     target.y = 0;
   });
-  resize();
 
   return {
     start() {
       if (frame != null || reducedMotion.matches) return;
-      pointer = null;
-      lastPointer = null;
-      if (!bullets.length) for (let i = 0; i < 12; i++) addBullet(Math.random());
       menu.classList.add("active");
       lastTime = performance.now();
       frame = requestAnimationFrame(loop);
