@@ -446,6 +446,11 @@ app.get("/privacy", (req, res) => {
   res.render("privacy");
 });
 
+app.get("/privacy/2026-11-25", (req, res) => {
+  setStaticPageCsp(res);
+  res.render("privacy-2026-11-25");
+});
+
 app.get("/privacy/2026-11-01", (req, res) => {
   setStaticPageCsp(res);
   res.render("privacy-2026-11-01");
