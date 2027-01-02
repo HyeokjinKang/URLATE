@@ -312,7 +312,9 @@ body.pointerLocked #volumeOverlay {
   margin-bottom: 2px;
 }
 
-.menuBtn:hover {
+.menuBtn:hover,
+.menuBtn:focus-visible {
+  outline: none;
   background-color: #ffffff22;
 }
 
@@ -1156,4 +1158,10 @@ body.pointerLocked #volumeOverlay {
 #nextButton:active {
   scale: 0.95;
   transition-duration: 0.05s;
+}
+
+#retryButton:focus-visible,
+#nextButton:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 4px;
 }

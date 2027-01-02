@@ -1,5 +1,7 @@
-/* global Pace, Howler, Howl, url, cdn, api, lang, confirmExit, clientVersion, recordi18n, toastTitles */
+/* global Pace, Howler, Howl, url, cdn, api, lang, confirmExit, tutorialSkipText, cancelText, clientVersion, recordi18n, toastTitles */
 import { saveSettings, renderVolume, createVolumeControl } from "../modules/settings.js";
+import { ask, tellError, setDialogSound } from "../modules/dialog.js";
+import { createKeyNav } from "../modules/keyNav.js";
 import { createUiSound } from "../modules/uiSound.js";
 import { revealResult } from "../modules/resultReveal.js";
 import { drawTimingGraph } from "../modules/timingGraph.js";
@@ -152,6 +154,7 @@ let currentTriggerIndex = 0;
 let nowSpeed = 1;
 let tick, holdTick;
 const uiSound = createUiSound(() => settings);
+setDialogSound(uiSound.play);
 let resultEffect = new Howl({
   src: [`${cdn}/tracks/result.mp3`],
   autoplay: false,
@@ -215,7 +218,7 @@ document.addEventListener("DOMContentLoaded", () => {
       settingApply();
     })
     .catch((error) => {
-      alert(`Error occurred.\n${error}`);
+      tellError(error);
       console.error(`Error occurred.\n${error}`);
     });
 });
@@ -281,8 +284,9 @@ const initialize = (isFirstCalled) => {
         tracks = trackList;
         applyPattern(data);
       })
-      .catch((e) => {
-        alert(`Error occurred.\n${e}`);
+      .catch(async (error) => {
+        screenReady();
+        await tellError(error);
         if (mode == "play") openScreen("game");
       });
   }
@@ -393,7 +397,7 @@ const applyPattern = (data) => {
       Draw = new Renderer(ctx, { canvasW, canvasH, cursorZoom: settings.game.size }, skin);
     })
     .catch((error) => {
-      alert(`Error occurred.\n${error}`);
+      tellError(error);
       console.error(`Error occurred.\n${error}`);
     });
   song = new Howl({
@@ -405,7 +409,7 @@ const applyPattern = (data) => {
       calculateResult();
     },
     onloaderror: (_, error) => {
-      alert(`Error occurred.\n${error}`);
+      tellError(error);
       console.error(`Error occurred.\n${error}`);
     },
     onload: () => {
@@ -982,7 +986,7 @@ const calculateResult = () => {
   });
   drawTiming();
   if (mode == "tutorial") {
-    completeTutorial().catch((error) => alert(`Error occurred.\n${error}`));
+    completeTutorial().catch(tellError);
     return;
   }
   if (autoPlay) {
@@ -1631,17 +1635,24 @@ const completeTutorial = () =>
       if (data.result != "success") throw new Error(data.error);
     });
 
+const skipTutorial = async () => {
+  const { button } = await ask({ title: confirmExit, buttons: [tutorialSkipText, cancelText] });
+  if (button != 0) return;
+  try {
+    await completeTutorial();
+    leaveTo(`${url}/game?initialize=0`);
+  } catch (error) {
+    tellError(error);
+  }
+};
+
 const home = () => {
   if (mode == "play") {
     exit();
   } else if (mode == "test") {
     leaveTo(`${url}/game?initialize=0`);
-  } else if (confirm(confirmExit)) {
-    completeTutorial()
-      .then(() => {
-        leaveTo(`${url}/game?initialize=0`);
-      })
-      .catch((error) => alert(`Error occurred.\n${error}`));
+  } else {
+    skipTutorial();
   }
 };
 
@@ -1779,6 +1790,21 @@ const checkHoldNote = (key, label = key, event = null) => {
   releaseHoldNote(i, judgeReleaseTiming(framesFrom(note.beat + note.duration, beats)), beats, seekMs);
 };
 
+const keyNav = createKeyNav({
+  getItems: () =>
+    isResultShowing
+      ? ["nextButton", "retryButton"].map((id) => document.getElementById(id))
+      : [...document.querySelectorAll(".menuBtn:not(.disabled)")],
+  onMove: () => uiSound.play("move"),
+});
+
+const buttonKeydown = (e) => {
+  if (e.key == "Enter") keyNav.press();
+  else if (!keyNav.move(e.key)) return false;
+  e.preventDefault();
+  return true;
+};
+
 const keyId = (e) => e.code || e.key;
 
 document.addEventListener("keydown", (e) => {
@@ -1788,8 +1814,14 @@ document.addEventListener("keydown", (e) => {
     shiftDown = true;
   }
   if (isResultShowing) {
-    reveal?.finish();
+    if (reveal?.isFinished()) buttonKeydown(e);
+    else reveal?.finish();
   } else {
+    if (isMenuOpened && buttonKeydown(e)) return;
+    if (!isStarted && e.key == "Enter") {
+      requestStart();
+      return;
+    }
     if (e.key == "Escape") {
       e.preventDefault();
       if (Date.now() - pointerUnlockedMs < 200) return;

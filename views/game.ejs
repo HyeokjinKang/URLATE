@@ -11,11 +11,14 @@
     <link rel="stylesheet" href="/css/metropolis.css" />
     <link rel="stylesheet" href="/css/iziToast.min.css" />
     <link rel="stylesheet" href="/css/toast.css" />
+    <link rel="stylesheet" href="/css/dialog.css" />
     <link rel="stylesheet" href="/css/key.css" />
     <link rel="stylesheet" href="/css/game.css" />
     <link rel="stylesheet" href="/css/cursors.css" />
     <link rel="shortcut icon" href="/images/favicon.ico" />
     <link rel="modulepreload" href="/modules/backdrop.js" />
+    <link rel="modulepreload" href="/modules/dialog.js" />
+    <link rel="modulepreload" href="/modules/keyNav.js" />
     <link rel="modulepreload" href="/modules/menuScene.js" />
     <link rel="modulepreload" href="/modules/screens.js" />
     <link rel="modulepreload" href="/modules/settings.js" />
@@ -572,6 +575,7 @@
           <span class="optionSelectors" data-action="optionSelect" data-arg="5"
             ><span class="optionSelectorIndex">06</span><%= __('editor_title') %></span
           >
+          <kbd id="optionSelectorKey" class="key">TAB</kbd>
         </div>
         <div class="optionContentsContainer optionShow" id="optionGeneral">
           <h2 class="optionPanelTitle"><%= __('general') %></h2>
@@ -1174,6 +1178,8 @@
       const alias = "<%= __('alias') %>".split(",");
       const pressAnywhere = "<%= __('press_anywhere') %>";
       const confirmExit = "<%= __('tutorial_skip_confirm') %>";
+      const tutorialSkipText = <%- JSON.stringify(__('tutorial_skip')) %>;
+      const cancelText = <%- JSON.stringify(__('cancel')) %>;
       const medalDesc = "<%= __('medal_description') %>";
       const lang = "<%= __('lang') %>";
       const notAvailable = <%- JSON.stringify(__('not_available')) %>;

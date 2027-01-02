@@ -1,4 +1,5 @@
 /* global Howler, Howl, url, api, cdn, syncAlert, timeAlert, copiedText, editori18n */
+import { ask, tellError } from "../modules/dialog.js";
 import { renderVolume, createVolumeControl } from "../modules/settings.js";
 import {
   shellPage,
@@ -269,7 +270,7 @@ const loadAccount = async () => {
     return null;
   }
   if (trackList.result != "success") {
-    alert("Failed to load song list.");
+    tellError("Failed to load song list.");
     console.error("Failed to load song list.");
     return null;
   }
@@ -289,7 +290,7 @@ document.addEventListener("DOMContentLoaded", () => {
       settingApply();
     })
     .catch((error) => {
-      alert(`Error occurred.\n${error}`);
+      tellError(error);
       console.error(`Error occurred.\n${error}`);
     });
 });
@@ -634,7 +635,7 @@ const initialize = (isFirstCalled) => {
         Draw = new Renderer(cntCtx, { canvasW, canvasH }, skin);
       })
       .catch((error) => {
-        alert(`Error occurred.\n${error}`);
+        tellError(error);
         console.error(`Error occurred.\n${error}`);
       });
     let storedFilter;
@@ -669,42 +670,44 @@ const initialize = (isFirstCalled) => {
   }
 };
 
-const gotoMain = (isCalledByMain) => {
-  if (isCalledByMain || !preventUnload || confirm(editori18n.leave)) {
-    stopRenderFlag = true;
-    if (song) song.stop();
-    song = null;
-    localStorage.removeItem("pattern");
-    localStorage.removeItem("patternUnsaved");
-    setFileHandle(null);
-    changeSettingsMode(-1);
-    if (isSettingsOpened) toggleSettings();
-    selectedCntElement = { v1: "", v2: "", i: "" };
-    selection.clear();
-    document.getElementById("initialScreenContainer").style.display = "block";
-    document.getElementById("initialButtonsContainer").style.display = "flex";
-    songSelectionContainer.style.display = "none";
-    songIndex = 0;
-    moveSongCursor(-1);
-    document.getElementById("editorMainContainer").style.display = "none";
-    pattern = {
-      information: {
-        version: PATTERN_VERSION,
-        track: "",
-        producer: "",
-        author: "",
-        comment: "",
-        bpm: "",
-        speed: "",
-        offset: "",
-      },
-      patterns: [],
-      bullets: [],
-      triggers: [],
-    };
-    patternHistory = [];
-    preventUnload = false;
+const gotoMain = async (isCalledByMain) => {
+  if (!isCalledByMain && preventUnload) {
+    const { button } = await ask({ title: editori18n.leave, buttons: [editori18n.exit, editori18n.cancel] });
+    if (button != 0) return;
   }
+  stopRenderFlag = true;
+  if (song) song.stop();
+  song = null;
+  localStorage.removeItem("pattern");
+  localStorage.removeItem("patternUnsaved");
+  setFileHandle(null);
+  changeSettingsMode(-1);
+  if (isSettingsOpened) toggleSettings();
+  selectedCntElement = { v1: "", v2: "", i: "" };
+  selection.clear();
+  document.getElementById("initialScreenContainer").style.display = "block";
+  document.getElementById("initialButtonsContainer").style.display = "flex";
+  songSelectionContainer.style.display = "none";
+  songIndex = 0;
+  moveSongCursor(-1);
+  document.getElementById("editorMainContainer").style.display = "none";
+  pattern = {
+    information: {
+      version: PATTERN_VERSION,
+      track: "",
+      producer: "",
+      author: "",
+      comment: "",
+      bpm: "",
+      speed: "",
+      offset: "",
+    },
+    patterns: [],
+    bullets: [],
+    triggers: [],
+  };
+  patternHistory = [];
+  preventUnload = false;
 };
 
 const isNotePointable = (note, beats) => {
@@ -1987,7 +1990,7 @@ const settingsInput = (v, e) => {
       refreshField(e, v);
       break;
     default:
-      alert(`settingsInput:Error, ${v} is not defined.`);
+      tellError(`settingsInput: ${v} is not defined.`);
   }
 };
 
@@ -2127,7 +2130,7 @@ const triggersInput = (v, e) => {
       setProperty(v, e.value);
       break;
     default:
-      alert("settingsInput:Error");
+      tellError(`triggersInput: ${v} is not defined.`);
   }
 };
 
@@ -2484,7 +2487,7 @@ const changeSettingsMode = (v1, v2, i) => {
           noteSettingsContainer.getElementsByClassName("settingsPropertiesIndividual")[4].style.display = "flex";
           break;
         default:
-          alert("changeSettingsMode:Error");
+          tellError("changeSettingsMode: unknown element.");
       }
       break;
     case 1:
@@ -2564,7 +2567,7 @@ const changeSettingsMode = (v1, v2, i) => {
       }
       break;
     default:
-      alert("changeSettingsMode:Error");
+      tellError("changeSettingsMode: unknown element.");
   }
   if (v1 === selectedCntElement.v1 && i == selectedCntElement.i) showSelectionSettings(v1);
 };

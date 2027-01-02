@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="/css/toast.css" />
     <link rel="stylesheet" href="/css/globalSocket.css" />
     <% } %>
+    <link rel="stylesheet" href="/css/dialog.css" />
     <link rel="stylesheet" href="/css/key.css" />
     <link rel="stylesheet" href="/css/play.css" />
     <link rel="stylesheet" href="/css/volume.css" />
@@ -164,6 +165,8 @@
       const api = "<%= api %>";
       const lang = "<%= __('lang') %>";
       const confirmExit = "<%= __('tutorial_skip_confirm') %>";
+      const tutorialSkipText = <%- JSON.stringify(__('tutorial_skip')) %>;
+      const cancelText = <%- JSON.stringify(__('cancel')) %>;
       <% if (mode == "play") { %>
       const toastTitles = {
         uploading: "<%= __('toast_uploading') %>",

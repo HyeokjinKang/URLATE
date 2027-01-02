@@ -1,4 +1,4 @@
-/* global Howler, Howl, Pace, iziToast, url, cdn, api, lang, confirmExit, pressAnywhere, notAvailable, medalDesc, alias, nothingHere, rating, aliasSelect, pictureMessage, imageError, toastTitles */
+/* global Howler, Howl, Pace, iziToast, url, cdn, api, lang, confirmExit, pressAnywhere, notAvailable, tutorialSkipText, cancelText, medalDesc, alias, nothingHere, rating, aliasSelect, pictureMessage, imageError, toastTitles */
 const langDetailSelector = document.getElementById("langDetailSelector");
 const canvasResSelector = document.getElementById("canvasResSelector");
 const albumResSelector = document.getElementById("albumResSelector");
@@ -49,6 +49,8 @@ import { createBackdrop } from "../modules/backdrop.js";
 import { createMenuScene, morphPlayCard, paintCardBackdrop } from "../modules/menuScene.js";
 import { registerScreen, isPreparing, screenReady, prepareScreen, openScreen, leaveTo } from "../modules/screens.js";
 import { saveSettings, createVolumeControl } from "../modules/settings.js";
+import { ask, tell, tellError, setDialogSound } from "../modules/dialog.js";
+import { createKeyNav } from "../modules/keyNav.js";
 import { createUiSound, pressElement } from "../modules/uiSound.js";
 import { escapeHtml, safeUrl, HIT_SOUNDS, hitSoundSrc, holdTickSoundSrc } from "../modules/utils.js";
 
@@ -146,6 +148,7 @@ let offsetSong = new Howl({
 });
 
 const uiSound = createUiSound(() => settings);
+setDialogSound(uiSound.play);
 
 let songPlayTimeout;
 let playTimeout;
@@ -387,13 +390,16 @@ const sortAsDifficulty = (a, b) => {
   return da > db ? 1 : -1;
 };
 
+const trackTitle = (track) => (settings.general.detailLang == "original" ? track.originalName : track.name);
+
 const sortAsBPM = (a, b) => {
   if (a.bpm == b.bpm) return 0;
   return a.bpm > b.bpm ? 1 : -1;
 };
 
-const tutorialSkip = () => {
-  if (confirm(confirmExit)) {
+const tutorialSkip = async () => {
+  const { button } = await ask({ title: confirmExit, buttons: [tutorialSkipText, cancelText] });
+  if (button == 0) {
     document.getElementById("tutorialInformation").classList.remove("fadeInAnim");
     document.getElementById("tutorialInformation").classList.add("fadeOutAnim");
     setTimeout(() => {
@@ -407,7 +413,7 @@ const tutorialSkip = () => {
       .then((res) => res.json())
       .then((data) => {
         if (data.result != "success") {
-          alert(`Error occurred.\n${data.error}`);
+          tellError(data.error);
         }
       })
       .catch((error) => {
@@ -585,31 +591,31 @@ document.addEventListener("DOMContentLoaded", () => {
                     gameLoaded();
                   }
                 })
-                .catch((error) => {
-                  alert(`Error occurred.\n${error}`);
+                .catch(async (error) => {
                   console.error(`Error occurred.\n${error}`);
+                  await tellError(error);
                   location.reload();
                 });
               Howler.volume(settings.sound.volume.master * settings.sound.volume.music);
               intro1video.volume = settings.sound.volume.master * settings.sound.volume.music;
               intro2video.volume = settings.sound.volume.master * settings.sound.volume.music;
             } else {
-              alert("Failed to load song list.");
+              tellError("Failed to load song list.");
               console.error("Failed to load song list.");
             }
           })
-          .catch((error) => {
-            alert(`Error occurred.\n${error}`);
+          .catch(async (error) => {
             console.error(`Error occurred.\n${error}`);
+            await tellError(error);
             location.reload();
           });
       } else {
         leaveTo("/logout");
       }
     })
-    .catch((error) => {
-      alert(`Error occurred.\n${error}`);
+    .catch(async (error) => {
       console.error(`Error occurred.\n${error}`);
+      await tellError(error);
       location.reload();
     });
 });
@@ -730,7 +736,7 @@ const renderTracks = () => {
     songList += `<div class="songSelectionContainer" data-action="songSelected" data-arg="${i}">
               <div class="songSelectionInfo">
                 <div class="songSelectionTitle">
-                  ${escapeHtml(settings.general.detailLang == "original" ? tracks[i].originalName : tracks[i].name)}
+                  ${escapeHtml(trackTitle(tracks[i]))}
                 </div>
                 <span class="songSelectionArtist">${escapeHtml(tracks[i].producer)}</span>
               </div>
@@ -838,7 +844,7 @@ const songSelected = (n) => {
     //play
     if (!hasPattern(tracks[songSelection])) {
       uiSound.play("deny");
-      alert(notAvailable);
+      tell({ title: trackTitle(tracks[songSelection]), message: notAvailable });
     } else {
       uiSound.play("start");
       display = 0;
@@ -867,8 +873,7 @@ const songSelected = (n) => {
   const settled = now - lastSelectTime > SELECT_SETTLE_MS;
   lastSelectTime = now;
   if (!(songSelection == -1 && tracks[n].name == "URLATE Theme")) {
-    document.getElementById("songNameText").textContent =
-      settings.general.detailLang == "original" ? tracks[n].originalName : tracks[n].name;
+    document.getElementById("songNameText").textContent = trackTitle(tracks[n]);
     if (themeSong.playing()) {
       themeSong.fade(1, 0, 500);
       setTimeout(() => {
@@ -894,7 +899,7 @@ const songSelected = (n) => {
     document.getElementsByClassName("songSelected")[0].classList.remove("songSelected");
   }
   document.getElementsByClassName("songSelectionContainer")[n].classList.add("songSelected");
-  selectTitle.textContent = settings.general.detailLang == "original" ? tracks[n].originalName : tracks[n].name;
+  selectTitle.textContent = trackTitle(tracks[n]);
   let fontSize = 5;
   selectTitle.style.fontSize = `5vh`;
   while (selectTitle.offsetWidth > window.innerWidth / 4) {
@@ -991,7 +996,7 @@ const updateRanks = () => {
 
 const medalDescription = () => {
   uiSound.play("select");
-  alert(medalDesc);
+  tell({ title: "MEDAL", message: medalDesc });
 };
 
 const numberWithCommas = (x) => {
@@ -1012,8 +1017,7 @@ const updatePlayCard = () => {
   if (!menuTrack) return;
   const album = `${cdn}/albums/${settings.display.albumRes}/${menuTrack.fileName}.webp`;
   document.getElementById("playCardAlbum").src = album;
-  document.getElementById("playCardTitle").textContent =
-    settings.general.detailLang == "original" ? menuTrack.originalName : menuTrack.name;
+  document.getElementById("playCardTitle").textContent = trackTitle(menuTrack);
   document.getElementById("playCardArtist").textContent = menuTrack.producer;
 };
 
@@ -1539,7 +1543,7 @@ const profileUpdate = async (nickname, isMe) => {
       console.error(e);
     }
   } else {
-    alert(`Error occurred.\n${profile.error}`);
+    tellError(profile.error);
     console.error(`Error occurred.\n${profile.error}`);
   }
   loadingOverlayHide();
@@ -1554,7 +1558,7 @@ const playRecordHTML = (data, ratingText) => {
         <span class="playDifficulty">${["EZ", "MID", "HARD"][data.difficulty - 1]} ${escapeHtml(difficulty)}</span>
         <img src="${cdn}/albums/50/${song.fileName}.webp" class="playAlbum" />
         <div class="playTitleContainer">
-          <span class="playTitle">${escapeHtml(settings.general.detailLang == "original" ? song.originalName : song.name)}</span>
+          <span class="playTitle">${escapeHtml(trackTitle(song))}</span>
           <span class="playProducer">${escapeHtml(song.producer)}</span>
         </div>
       </div>
@@ -1620,12 +1624,12 @@ const bannerToggle = (n) => {
     .then((res) => res.json())
     .then((data) => {
       if (data.result != "success") {
-        alert(`Error occurred.\n${data.error}`);
+        tellError(data.error);
       }
     })
-    .catch((error) => {
-      alert(`Error occurred.\n${error}`);
+    .catch(async (error) => {
       console.error(`Error occurred.\n${error}`);
+      await tellError(error);
       location.reload();
     });
 };
@@ -1756,9 +1760,9 @@ const showProfile = (name) => {
       loadingHide();
       display = 5;
     })
-    .catch((error) => {
-      alert(`Error occurred.\n${error}`);
+    .catch(async (error) => {
       console.error(`Error occurred.\n${error}`);
+      await tellError(error);
       location.reload();
     });
 };
@@ -2132,107 +2136,56 @@ const rankToggle = () => {
   }
 };
 
-const changeProfile = (e) => {
-  if (profileid == username) {
-    switch (e) {
-      case "alias": {
-        let element = "";
-        let options = "";
-        for (let i = 0; i < alias.length; i++) {
-          if (ownedAlias.has(i))
-            options += `<option value="${i}"${i == aliasNum ? " selected" : ""}>${alias[i]}</option>`;
-        }
-        iziToast.show({
-          overlay: true,
-          displayMode: "once",
-          id: "inputs",
-          zindex: 999,
-          timeout: 20000,
-          title: aliasSelect,
-          message: "",
-          position: "center",
-          drag: false,
-          inputs: [
-            [
-              `<select>${options}</select>`,
-              "change",
-              (instance, toast, input) => {
-                element = input.value;
-              },
-            ],
-          ],
-          buttons: [
-            [
-              "<button><b>OK</b></button>",
-              async (instance, toast) => {
-                instance.hide({ transitionOut: "fadeOut" }, toast, "confirm");
-                if (element === "" || !ownedAlias.has(Number(element))) return;
-                loadingOverlayShow();
-                try {
-                  const res = await fetch(`${api}/profile/alias`, {
-                    method: "PUT",
-                    credentials: "include",
-                    body: JSON.stringify({
-                      value: element,
-                    }),
-                    headers: {
-                      "Content-Type": "application/json",
-                    },
-                  });
-                  const data = await res.json();
-                  if (data.result == "success") {
-                    aliasNum = Number(element);
-                    document.getElementById("profileBio").textContent = `| ${alias[aliasNum]}`;
-                  } else {
-                    alert(`Error occurred.\n${data.error}`);
-                  }
-                } catch (error) {
-                  alert(`Error occurred.\n${error}`);
-                  console.error(`Error occurred.\n${error}`);
-                  location.reload();
-                }
-                loadingOverlayHide();
-              },
-              true,
-            ],
-          ],
-        });
-        break;
-      }
-      case "picture":
-        iziToast.show({
-          overlay: true,
-          timeout: 20000,
-          zindex: 999,
-          title: pictureMessage,
-          position: "center",
-          buttons: [
-            [
-              "<button>Profile</button>",
-              (instance, toast) => {
-                instance.hide({ transitionOut: "fadeOut" }, toast, "picture");
-              },
-            ],
-            [
-              "<button>Background</button>",
-              (instance, toast) => {
-                instance.hide({ transitionOut: "fadeOut" }, toast, "background");
-              },
-            ],
-          ],
-          onClosing: (instance, toast, closedBy) => {
-            if (closedBy != "button") {
-              let input = document.createElement("input");
-              input.type = "file";
-              input.accept = "image/*";
-              input.addEventListener("change", (event) => picLoaded(event, closedBy));
-              input.click();
-            }
-          },
-        });
-        break;
+const changeAlias = async () => {
+  const owned = alias.map((_, i) => i).filter((i) => ownedAlias.has(i));
+  const { button, choice } = await ask({
+    title: aliasSelect,
+    buttons: ["OK", cancelText],
+    choices: owned.map((i) => alias[i]),
+    chosen: owned.indexOf(aliasNum),
+  });
+  if (button != 0 || choice == -1 || owned[choice] == aliasNum) return;
+  loadingOverlayShow();
+  try {
+    const res = await fetch(`${api}/profile/alias`, {
+      method: "PUT",
+      credentials: "include",
+      body: JSON.stringify({
+        value: String(owned[choice]),
+      }),
+      headers: {
+        "Content-Type": "application/json",
+      },
+    });
+    const data = await res.json();
+    if (data.result == "success") {
+      aliasNum = owned[choice];
+      document.getElementById("profileBio").textContent = `| ${alias[aliasNum]}`;
+    } else {
+      tellError(data.error);
     }
+  } catch (error) {
+    console.error(`Error occurred.\n${error}`);
+    await tellError(error);
+    location.reload();
   }
+  loadingOverlayHide();
+};
+
+const changePicture = async () => {
+  const { button } = await ask({ title: pictureMessage, buttons: ["Profile", "Background"] });
+  if (button == null) return;
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.addEventListener("change", (event) => picLoaded(event, ["picture", "background"][button]));
+  input.click();
+};
+
+const changeProfile = (e) => {
+  if (profileid != username) return;
+  if (e == "alias") changeAlias();
+  else if (e == "picture") changePicture();
 };
 
 const picLoaded = async (e, type) => {
@@ -2350,6 +2303,8 @@ document.addEventListener("keydown", (e) => {
       e.preventDefault();
       medalDescription();
     }
+  } else if (display == 2) {
+    optionKeydown(e);
   } else if (display == 7) {
     offsetInput = true;
   } else if (display == 13) {
@@ -2362,6 +2317,8 @@ document.addEventListener("keydown", (e) => {
     }
     document.getElementById("visualSyncValueText").textContent = visualSyncOffset + "ms";
     document.getElementById("syncButton").textContent = visualSyncOffset + "ms";
+  } else {
+    menuKeydown(e);
   }
 });
 
@@ -2381,6 +2338,72 @@ window.addEventListener("wheel", scrollEvent);
 window.addEventListener("blur", () => {
   shiftDown = false;
 });
+
+/* ---- Keyboard ----------------------------------------------------------- */
+
+const NAV_ITEMS = {
+  0: ["#playCard", "#menuSide .menuSelector, #profilePic, #headerRight [data-action]"],
+  3: ["#rankTable [data-action]"],
+  4: ["#infoContainer .profileHover"],
+  15: ["#profileContainer .editable, #profileBannerContainer [data-action]"],
+};
+const OPTION_CONTROLS = ".optionSelect, .optionSlider, .optionToggle input, .optionChip input, .optionButton";
+
+const navItems = () => {
+  if (loading || document.getElementById("selectInnerContainer").classList.contains("fadeOut")) return [];
+  const intro = [...document.querySelectorAll(".introContainer")].find((element) => element.checkVisibility());
+  if (intro) return [intro];
+  if (!document.getElementById("menuContainer").classList.contains("loaded")) return [];
+  const tutorialInformation = document.getElementById("tutorialInformation");
+  if (tutorialInformation.checkVisibility()) return [...tutorialInformation.querySelectorAll("[data-action]")];
+  return (NAV_ITEMS[display] ?? []).flatMap((selector) => [...document.querySelectorAll(selector)]);
+};
+
+const keyNav = createKeyNav({ getItems: navItems, onMove: () => uiSound.play("move") });
+
+const menuKeydown = (e) => {
+  if (keyNav.move(e.key)) e.preventDefault();
+  else if (e.key == "Enter") {
+    e.preventDefault();
+    if (!e.repeat) keyNav.press(display == 0);
+  }
+};
+
+const optionRows = createKeyNav({
+  getItems: () =>
+    [...document.querySelectorAll(".optionShow .optionRow")].map(
+      (row) => row.querySelector(`:is(${OPTION_CONTROLS}):focus`) ?? row.querySelector(OPTION_CONTROLS),
+    ),
+  onMove: () => uiSound.play("move"),
+});
+
+const optionColumns = createKeyNav({
+  getItems: () => [
+    ...(document.activeElement.closest(".optionShow .optionRow")?.querySelectorAll(OPTION_CONTROLS) ?? []),
+  ],
+  onMove: () => uiSound.play("move"),
+});
+
+const optionKeydown = (e) => {
+  const { activeElement } = document;
+  const direction = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+  if (e.key == "ArrowUp" || e.key == "ArrowDown") {
+    e.preventDefault();
+    optionRows.step(direction);
+  } else if (direction) {
+    e.preventDefault();
+    if (activeElement.matches(".optionSelect, .optionSlider")) stepSetting(activeElement, direction);
+    else optionColumns.step(direction);
+  } else if (e.key == "Tab") {
+    e.preventDefault();
+    const tabs = [...document.getElementsByClassName("optionSelectors")];
+    const selected = tabs.findIndex((tab) => tab.matches(".optionSelected"));
+    tabs[(selected + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length].click();
+  } else if (e.key == "Enter" && activeElement.matches(".optionButton, input")) {
+    e.preventDefault();
+    if (!e.repeat) activeElement.click();
+  }
+};
 
 /* ---- Switching to and from the play screen ------------------------------ */
 
@@ -2581,37 +2604,19 @@ const wheelStepCount = (target, e) => {
   return steps;
 };
 
-const optionWheel = (e) => {
-  const target = e.target.closest(".optionSlider, .optionSelect, #trackModsRate");
-  if (!target || target.disabled || e.ctrlKey) return;
-  e.preventDefault();
-  e.stopPropagation();
-  const reversed = wheelReversed();
-  let steps = wheelStepCount(target, e);
-  if (steps == 0) return;
-  if (reversed) steps *= -1;
+const stepSetting = (target, count) => {
   if (target.type == "range") {
-    steps *= -1;
     const step = Number(target.dataset.wheelStep || target.step || 1);
     const before = target.value;
-    target.value = Number(target.value) + steps * step;
+    target.value = Number(target.value) + count * step;
     if (target.value == before) return;
     target.dispatchEvent(new Event("input", { bubbles: true }));
     target.dispatchEvent(new Event("change", { bubbles: true }));
     return;
   }
-  if (target.type == "number") {
-    const step = Number(target.step || 1);
-    const value = Math.round((Number(target.value) - steps * step) * 10) / 10;
-    const next = Math.min(Number(target.max), Math.max(Number(target.min), value));
-    if (next == Number(target.value)) return;
-    target.value = next;
-    target.dispatchEvent(new Event("change", { bubbles: true }));
-    return;
-  }
   const options = [...target.options].filter((option) => !option.disabled);
   const index = options.indexOf(target.selectedOptions[0]);
-  const next = options[Math.max(0, Math.min(options.length - 1, index + steps))];
+  const next = options[Math.max(0, Math.min(options.length - 1, index + count))];
   if (!next || next.selected) return;
   next.selected = true;
   if (target.dataset.change) {
@@ -2623,6 +2628,31 @@ const optionWheel = (e) => {
   } else {
     target.dispatchEvent(new Event("change", { bubbles: true }));
   }
+};
+
+const optionWheel = (e) => {
+  const target = e.target.closest(".optionSlider, .optionSelect, #trackModsRate");
+  if (!target || target.disabled || e.ctrlKey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const reversed = wheelReversed();
+  let steps = wheelStepCount(target, e);
+  if (steps == 0) return;
+  if (reversed) steps *= -1;
+  if (target.type == "range") {
+    stepSetting(target, -steps);
+    return;
+  }
+  if (target.type == "number") {
+    const step = Number(target.step || 1);
+    const value = Math.round((Number(target.value) - steps * step) * 10) / 10;
+    const next = Math.min(Number(target.max), Math.max(Number(target.min), value));
+    if (next == Number(target.value)) return;
+    target.value = next;
+    target.dispatchEvent(new Event("change", { bubbles: true }));
+    return;
+  }
+  stepSetting(target, steps);
 };
 document.addEventListener("wheel", optionWheel, { passive: false });
 

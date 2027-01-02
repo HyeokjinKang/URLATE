@@ -1,0 +1,191 @@
+/* ---- Dialog ------------------------------------------------------------- */
+
+.dialog {
+  --unit: max(1px, 100vh / 1080);
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  min-width: calc(300 * var(--unit));
+  max-width: min(calc(420 * var(--unit)), 92vw);
+  max-height: 92vh;
+  padding: calc(22 * var(--unit));
+  overflow: auto;
+  font-family: var(--font-montserrat, inherit);
+  font-feature-settings: "ss05";
+  font-size: calc(13 * var(--unit));
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: #333;
+  background-color: #fff;
+  border: none;
+  border-radius: calc(22 * var(--unit));
+  outline: none;
+  box-shadow: 0 0 calc(40 * var(--unit)) rgba(20, 24, 32, 0.25);
+  cursor: var(--cursor-default);
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 0.25s,
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    display 0.25s allow-discrete,
+    overlay 0.25s allow-discrete;
+}
+
+.dialog[open] {
+  opacity: 1;
+  transform: none;
+}
+
+.dialog::backdrop {
+  background-color: rgba(20, 24, 32, 0.45);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  transition:
+    opacity 0.25s,
+    display 0.25s allow-discrete,
+    overlay 0.25s allow-discrete;
+}
+
+.dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  .dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: calc(16 * var(--unit));
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.dialogMessage {
+  margin: 0;
+  font-weight: 500;
+  color: #6b7079;
+  white-space: pre-line;
+}
+
+.dialogTitle + .dialogMessage {
+  margin-top: calc(4 * var(--unit));
+}
+
+/* ---- Choices ------------------------------------------------------------ */
+
+.dialogChoices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--rows), calc(32 * var(--unit)));
+  grid-auto-columns: 1fr;
+  column-gap: calc(8 * var(--unit));
+  margin-top: calc(14 * var(--unit));
+  overflow-x: auto;
+}
+
+.dialog:has(.dialogChoices) {
+  max-width: 92vw;
+}
+
+.dialogChoice {
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: var(--cursor-pointer);
+}
+
+.dialogChoice > span {
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(28 * var(--unit));
+  padding: 0 calc(10 * var(--unit));
+  line-height: calc(28 * var(--unit));
+  border-radius: calc(8 * var(--unit));
+  transition: background-color 0.15s;
+}
+
+.dialogChoice:hover > span {
+  background-color: #f0f1f3;
+}
+
+.dialogChoice[aria-selected="true"] > span {
+  font-weight: 700;
+  color: #1788de;
+  background-color: rgba(23, 136, 222, 0.12);
+}
+
+/* ---- Buttons ------------------------------------------------------------ */
+
+.dialogButtons {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: calc(8 * var(--unit));
+  margin-top: calc(14 * var(--unit));
+}
+
+.dialogButton {
+  box-sizing: border-box;
+  min-height: calc(36 * var(--unit));
+  margin: 0;
+  padding: 0 calc(18 * var(--unit));
+  font: inherit;
+  font-weight: 700;
+  color: #333;
+  background-color: #f0f1f3;
+  border: none;
+  border-radius: calc(18 * var(--unit));
+  outline: none;
+  cursor: var(--cursor-pointer);
+  transition:
+    box-shadow 0.15s,
+    scale 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.dialogButton:first-child {
+  color: #fff;
+  background-color: #1788de;
+}
+
+.dialogButton:hover {
+  box-shadow: inset 0 0 0 calc(36 * var(--unit)) rgba(0, 0, 0, 0.08);
+}
+
+.dialogButton:focus-visible {
+  outline: 2px solid #1788de;
+  outline-offset: 2px;
+}
+
+.dialogButton:active {
+  scale: 0.95;
+  transition-duration: 0.05s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog {
+    transform: none;
+    transition-property: opacity, display, overlay;
+  }
+
+  @starting-style {
+    .dialog[open] {
+      transform: none;
+    }
+  }
+}

@@ -3,6 +3,7 @@
  * Settings saving and the master volume control shared by the game, player and editor pages.
  */
 /* global api */
+import { tellError } from "./dialog.js";
 
 const OVERLAY_TIMEOUT_MS = 1500;
 const SAVE_DELAY_MS = 1000;
@@ -24,12 +25,12 @@ export const saveSettings = (settings) =>
   })
     .then((res) => res.json())
     .then((data) => {
-      if (data.result != "success") alert(`Error occurred.\n${data.error}`);
+      if (data.result != "success") tellError(data.error);
       return true;
     })
-    .catch((error) => {
-      alert(`Error occurred.\n${error}`);
+    .catch(async (error) => {
       console.error(`Error occurred.\n${error}`);
+      await tellError(error);
       return false;
     });
 

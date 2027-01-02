@@ -1,4 +1,5 @@
 /* global api, projectUrl, joini18n */
+import { tell } from "../modules/dialog.js";
 
 // A 4xx/5xx response body isn't guaranteed to be JSON (a proxy's HTML error page,
 // for example), so check the status before parsing to avoid a misleading error.
@@ -84,14 +85,14 @@ const check = () => {
             el.classList.add("show");
           } else {
             console.error(data);
-            alert(joini18n.error);
+            tell({ title: joini18n.error });
           }
         }
       })
       .catch((error) => {
         isJoining = false;
         console.error(error);
-        alert(joini18n.error);
+        tell({ title: joini18n.error });
       });
   }
 };
