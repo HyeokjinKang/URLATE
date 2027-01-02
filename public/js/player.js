@@ -1,5 +1,6 @@
 /* global Pace, Howler, Howl, url, cdn, api, lang, confirmExit, clientVersion, recordi18n, toastTitles */
 import { saveSettings, renderVolume, createVolumeControl } from "../modules/settings.js";
+import { createUiSound } from "../modules/uiSound.js";
 import { escapeHtml } from "../modules/utils.js";
 import {
   shellPage,
@@ -147,6 +148,7 @@ let shiftDown = false;
 let currentTriggerIndex = 0;
 let nowSpeed = 1;
 let tick, holdTick;
+const uiSound = createUiSound(() => settings);
 let resultEffect = new Howl({
   src: [`${cdn}/tracks/result.mp3`],
   autoplay: false,
@@ -416,6 +418,7 @@ const applyPattern = (data) => {
 };
 
 const settingApply = () => {
+  uiSound.load(settings.sound.hitSound);
   tick = new Howl({
     src: [hitSoundSrc(settings.sound.hitSound)],
     volume: settings.sound.volume.hitSound,
@@ -1471,6 +1474,7 @@ const doneLoading = () => {
 
 const requestStart = () => {
   if (!isReadyToStart || isStarted) return;
+  uiSound.play("select");
   if (needsPointerLock()) lockPointer();
   else startGame();
 };
@@ -1510,6 +1514,7 @@ const isOnResumePoint = () => {
 };
 
 const openMenu = () => {
+  if (document.hasFocus()) uiSound.play("select");
   if (!isPaused) markResumePoint();
   markPaused();
   isPaused = true;
@@ -1545,6 +1550,7 @@ const unpause = () => {
 
 const resume = () => {
   if (isResumeBlocked()) return;
+  uiSound.play("select");
   cancelExit();
   saveSettings(settings);
   menuContainer.style.display = "none";
@@ -1554,6 +1560,7 @@ const resume = () => {
 };
 
 const retry = () => {
+  uiSound.play("select");
   if (isResultShowing) {
     if (mode == "play" && !autoPlay && localStorage.record < score) localStorage.record = score;
     if (mode == "tutorial") location.reload();
@@ -1840,12 +1847,18 @@ document.addEventListener("selectstart", (event) => event.preventDefault());
 document.querySelector(".volumeMaster").addEventListener("input", (event) => {
   volumeControl.set(event.target.value / 100);
 });
+const withSound = (cue, action) => () => {
+  uiSound.play(cue);
+  action();
+};
+
+uiSound.watchHover((target) => target.closest(".menuBtn:not(.disabled), #retryButton, #nextButton"));
 document.getElementById("loadingContainer").addEventListener("click", requestStart);
 document.getElementById("retryButton").addEventListener("click", retry);
 document
   .getElementById("nextButton")
-  .addEventListener("click", mode == "test" ? exit : mode == "tutorial" ? finish : home);
-if (mode == "test") document.getElementById("backToEditor").addEventListener("click", exit);
+  .addEventListener("click", withSound("select", mode == "test" ? exit : mode == "tutorial" ? finish : home));
+if (mode == "test") document.getElementById("backToEditor").addEventListener("click", withSound("back", exit));
 document.getElementById("resume").addEventListener("click", resume);
 document.getElementById("retry").addEventListener("click", retry);
-document.getElementById("backToHome").addEventListener("click", home);
+document.getElementById("backToHome").addEventListener("click", withSound("back", home));
